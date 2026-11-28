@@ -236,7 +236,7 @@ export default function VocabSection({ level }: { level: Level }) {
         {vocab.paused ? "Günlük ilerleme duraklatıldı." : "Her gün 5 yeni kelime açılır."}
       </p>
 
-      <WordDialogues words={newest} />
+      <WordDialogues level={level} words={newest} />
 
       <GuideWords level={level} />
     </div>

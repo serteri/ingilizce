@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import DialogueStage, { speakerOf, type Bubble } from "@/components/anim/DialogueStage";
 import { DIALOGUES } from "@/data/dialogues";
 import { TOPICS, type Snippet } from "@/data/grammar";
+import { dialogueActions } from "@/lib/dialogueStore";
 import { grammarActions, useGrammarState } from "@/lib/grammarStore";
+import { sceneAt } from "@/lib/localDialogues";
 import { speakLines, stopSpeech } from "@/lib/speech";
 
 /** Breath between two turns. */
@@ -154,31 +156,15 @@ export default function DialoguePlayer({ topicId }: { topicId: string }) {
   const generated = useGrammarState().snippets[topic.id] ?? [];
   const list = [...(DIALOGUES[topic.id] ?? []), topic.snippet, ...generated];
   const [selected, setSelected] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const at = Math.min(selected, list.length - 1);
 
-  async function fresh() {
-    if (busy) return;
-    setBusy(true);
-    setNote(null);
-    try {
-      const r = await fetch("/api/generate-practice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "snippet", topicId: topic.id }),
-      });
-      const d = await r.json();
-      if (!d.snippet?.lines?.length) throw new Error("no snippet");
-      grammarActions.addSnippet(topic.id, d.snippet as Snippet);
-      // The store keeps only the newest few, so the new one is last.
-      setSelected(Number.MAX_SAFE_INTEGER);
-      setNote("Yeni diyalog yapay zekâ ile üretildi.");
-    } catch {
-      setSelected((at + 1) % list.length);
-      setNote("Yapay zekâ şu an kullanılamıyor; sıradaki hazır diyalog açıldı.");
-    }
-    setBusy(false);
+  function fresh() {
+    const next = dialogueActions.next(topic.level);
+    grammarActions.addSnippet(topic.id, sceneAt(topic.level, next));
+    // The store keeps only the newest few, so the new one is last.
+    setSelected(Number.MAX_SAFE_INTEGER);
+    setNote("Yeni bir diyalog eklendi.");
   }
 
   return (
@@ -200,10 +186,9 @@ export default function DialoguePlayer({ topicId }: { topicId: string }) {
         ))}
         <button
           onClick={fresh}
-          disabled={busy}
           className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-200 disabled:opacity-60"
         >
-          {busy ? "Üretiliyor..." : "✨ Yeni Diyalog Üret"}
+          ✨ Yeni Diyalog
         </button>
       </div>
       {note && (

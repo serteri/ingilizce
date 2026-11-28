@@ -75,10 +75,8 @@ async function callGemini(
 export async function POST(request: Request) {
   const apiKey = process.env.GOOGLE_API_KEY ?? process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return Response.json({
-      configured: false,
-      warning: "GOOGLE_API_KEY (or GEMINI_API_KEY) is not set",
-    });
+    // Corrections are optional: without a key there is simply no card.
+    return Response.json({ configured: false });
   }
 
   let body: Record<string, unknown>;
@@ -125,24 +123,19 @@ export async function POST(request: Request) {
     return Response.json({ error: "text is required" }, { status: 400 });
   }
 
+  // A rejected key or an outage must not surface as a warning during practice.
   try {
     const r = await callGemini(
       apiKey,
-      `${FEEDBACK_PROMPT}\n\nSentence: ${text}`,
+      `${FEEDBACK_PROMPT}
+
+Sentence: ${text}`,
       FEEDBACK_SCHEMA,
       0.2,
     );
-    if (!r.data) {
-      return Response.json({
-        configured: true,
-        warning: `Gemini request failed (${r.status})`,
-      });
-    }
+    if (!r.data) return Response.json({ configured: false });
     return Response.json({ configured: true, original: text, ...r.data });
   } catch {
-    return Response.json({
-      configured: true,
-      warning: "Could not generate feedback",
-    });
+    return Response.json({ configured: false });
   }
 }

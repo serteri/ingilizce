@@ -1,5 +1,6 @@
 /** Bilingual core library for adjectives, adverbs, verb patterns and idioms. */
 import type { Level } from "./levels";
+import { MORE_IDIOMS } from "./idiomsMore";
 import { ADJECTIVES, ADVERBS } from "./modifiers";
 
 export type Entry = {
@@ -87,5 +88,5 @@ export const LIBRARIES: Library[] = [
   { id: "adjectives", title: "Adjectives / Sıfatlar", intro: "Sıfatlar ismi niteler ve isimden önce ya da be fiilinden sonra gelir.", entries: ADJECTIVES },
   { id: "adverbs", title: "Adverbs / Zarflar", intro: "Zarflar fiili, sıfatı ya da başka bir zarfı niteler. Sıfatla farkına dikkat et.", entries: ADVERBS },
   { id: "patterns", title: "Verb Patterns / -ing ve to", intro: "Bazı fiiller to, bazıları -ing alır; bazılarında ikisinin anlamı farklıdır.", entries: patterns },
-  { id: "idioms", title: "Idioms / Güncel Deyimler", intro: "Günlük konuşmada sık duyulan deyimler.", entries: idioms },
+  { id: "idioms", title: "Idioms / Güncel Deyimler", intro: "Günlük konuşmada sık duyulan deyimler.", entries: [...idioms, ...MORE_IDIOMS] },
 ];

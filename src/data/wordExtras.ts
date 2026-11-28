@@ -1,5 +1,4 @@
-/** Example sentences and short conversations built around vocabulary cards. */
-import type { Snippet } from "./grammar";
+/** Example sentences built around vocabulary cards. */
 import type { Word } from "./lessons";
 
 export type CardWord = Word & {
@@ -54,44 +53,4 @@ function patterns(w: CardWord): string[] {
 export function sentencesFor(w: CardWord): string[] {
   const own = [...(w.examples ?? []), w.example].filter(Boolean);
   return [...new Set([...own, ...patterns(w)])].slice(0, Math.max(5, own.length));
-}
-
-const TALKS = [
-  {
-    title: "☕ Kafede",
-    open: "A|What's new with you?|Sende ne var ne yok?",
-    nudge: ["Really? Tell me more.|Sahi mi? Anlatsana.", "That's interesting. And?|İlginç. Sonra?", "I see. What else?|Anlıyorum. Başka?"],
-  },
-  {
-    title: "💼 İş arasında",
-    open: "A|Have you got a minute to chat?|Biraz sohbet edecek vaktin var mı?",
-    nudge: ["Go on, I'm listening.|Devam et, dinliyorum.", "Good point. Anything else?|Haklısın. Başka?", "Oh, I didn't know that.|Bunu bilmiyordum."],
-  },
-  {
-    title: "📞 Telefonda",
-    open: "A|Hi! How has your week been?|Selam! Haftan nasıl geçti?",
-    nudge: ["Sounds busy. What next?|Yoğunmuş. Sırada ne var?", "Right. And after that?|Peki. Ondan sonra?", "Wow. Keep going.|Vay. Devam et."],
-  },
-];
-
-/** Three conversations that each use every one of the given words. */
-export function wordDialogues(words: CardWord[]): Snippet[] {
-  return TALKS.map((talk, k) => {
-    const [who, text, tr] = talk.open.split("|");
-    const lines: Snippet["lines"] = [{ who, text, tr }];
-    words.forEach((w, i) => {
-      if (i > 0) {
-        const [en, nudgeTr] = talk.nudge[(i - 1) % talk.nudge.length].split("|");
-        lines.push({ who: "A", text: en, tr: nudgeTr });
-      }
-      // Each conversation picks a different sentence of the same word.
-      const options = sentencesFor(w);
-      lines.push({ who: "B", text: options[k % options.length], tr: `Yeni kelime: ${w.word} = ${w.tr}` });
-    });
-    return {
-      title: `${talk.title} · ${words.map((w) => w.word).join(", ")}`,
-      explanation: `Bu konuşmadaki yeni kelimeler: ${words.map((w) => `${w.word} (${w.tr})`).join(", ")}.`,
-      lines,
-    };
-  });
 }

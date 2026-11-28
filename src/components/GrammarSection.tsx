@@ -22,7 +22,10 @@ import {
 import type { Level } from "@/data/levels";
 import { gameActions } from "@/lib/gameStore";
 import { grammarActions, useGrammarState } from "@/lib/grammarStore";
+import { DIALOGUES } from "@/data/dialogues";
 import { isCorrect } from "@/lib/answers";
+import { sceneAt } from "@/lib/localDialogues";
+import { localQuestions } from "@/lib/localQuestions";
 import { useStagedValue } from "@/lib/motion";
 import { speakLines, stopSpeech } from "@/lib/speech";
 
@@ -113,7 +116,7 @@ function QuestionList({ items }: { items: Item[] }) {
                     : q.open
                       ? "Yazma"
                       : "Boşluk"}
-                {q.id?.startsWith("ai-") ? " · AI" : ""}
+                {q.id?.startsWith("gen-") ? " · yeni" : ""}
                 {repeat ? " · tekrar" : ""}
               </span>
               {q.prompt}
@@ -401,40 +404,6 @@ function SnippetBox({
   );
 }
 
-async function generate(
-  topic: GrammarTopic,
-  kind: "questions" | "snippet",
-): Promise<{ questions?: Question[]; snippet?: Snippet }> {
-  try {
-    const r = await fetch("/api/generate-practice", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind,
-        topicId: topic.id,
-        title: topic.title,
-        level: topic.level,
-      }),
-    });
-    const d = await r.json();
-    if (kind === "questions" && Array.isArray(d.questions) && d.questions.length) {
-      const stamp = Date.now();
-      return {
-        questions: (d.questions as Question[]).map((q, i) => ({
-          ...q,
-          id: `ai-${stamp}-${i}`,
-        })),
-      };
-    }
-    if (kind === "snippet" && d.snippet?.lines?.length) {
-      return { snippet: d.snippet as Snippet };
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
-
 export default function GrammarSection({
   level,
   onPractice,
@@ -452,7 +421,6 @@ export default function GrammarSection({
     set: setSelectedId,
   } = useStagedValue(topics[0].id);
   const [readyShown, setReadyShown] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState<"questions" | "snippet" | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const unlocked = (i: number) =>
@@ -483,34 +451,29 @@ export default function GrammarSection({
   const aiSnippets = g.snippets[topic.id] ?? [];
   const showReady = readyShown[topic.id] === true;
 
-  async function addQuestions() {
-    if (busy) return;
-    setBusy("questions");
-    setNote(null);
-    const r = await generate(topic, "questions");
-    if (r.questions) {
-      grammarActions.addExtras(topic.id, r.questions);
-      setNote("3 taze soru yapay zekâ ile eklendi.");
+  function addQuestions() {
+    const asked = new Set((g.extras[topic.id] ?? []).map((q) => q.answer));
+    const fresh = localQuestions(topic.id, asked, BATCH_SIZE);
+    if (fresh.length) {
+      grammarActions.addExtras(topic.id, fresh);
+      setNote(`${fresh.length} yeni cümle sorusu eklendi.`);
     } else {
       grammarActions.addBatch(topic.id);
-      setNote("Yapay zekâ içeriği alınamadı; yerel havuzdan 3 soru eklendi.");
+      setNote("Yeni cümle kalmadı; tekrar turu eklendi.");
     }
-    setBusy(null);
   }
 
-  async function explain() {
-    if (busy) return;
-    setBusy("snippet");
+  function explain() {
     setNote(null);
-    setReadyShown((s) => ({ ...s, [topic.id]: true }));
-    const r = await generate(topic, "snippet");
-    if (r.snippet) {
-      grammarActions.addSnippet(topic.id, r.snippet);
-      setNote("Yeni kesit yapay zekâ ile üretildi.");
-    } else {
-      setNote("Yeni kesit üretilemedi; hazır kesit gösteriliyor.");
+    if (!showReady) {
+      setReadyShown((s) => ({ ...s, [topic.id]: true }));
+      return;
     }
-    setBusy(null);
+    const shownTitles = new Set(aiSnippets.map((x) => x.title));
+    const next = (DIALOGUES[topic.id] ?? []).find((d) => !shownTitles.has(d.title))
+      ?? sceneAt(topic.level, aiSnippets.length + idx);
+    grammarActions.addSnippet(topic.id, next);
+    setNote("Yeni kesit eklendi.");
   }
 
   return (
@@ -657,25 +620,12 @@ export default function GrammarSection({
         <section className="space-y-3">
           <button
             onClick={explain}
-            disabled={busy === "snippet"}
             className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
           >
-            {busy === "snippet"
-              ? "Kesit üretiliyor..."
-              : showReady || aiSnippets.length
-                ? "Başka bir kesit üret"
-                : "Farklı Anlat (Doğal Konuşma Kesiti)"}
+            {showReady || aiSnippets.length
+              ? "Başka bir kesit göster"
+              : "Farklı Anlat (Doğal Konuşma Kesiti)"}
           </button>
-          {busy === "snippet" && (
-            <div
-              className="anim-open space-y-2 rounded-xl border border-indigo-200 p-4"
-              aria-hidden="true"
-            >
-              <div className="fx-shimmer h-4 w-1/3 rounded" />
-              <div className="fx-shimmer h-4 w-5/6 rounded" />
-              <div className="fx-shimmer h-4 w-2/3 rounded" />
-            </div>
-          )}
           {showReady && (
             <SnippetBox
               snippet={topic.snippet}
@@ -687,7 +637,7 @@ export default function GrammarSection({
             <SnippetBox
               key={`${i}-${sn.title}`}
               snippet={sn}
-              badge="yapay zekâ ile üretildi"
+              badge="yeni kesit"
               onPractice={() => onPractice?.(topic.id)}
             />
           ))}
@@ -712,12 +662,9 @@ export default function GrammarSection({
               </button>
               <button
                 onClick={addQuestions}
-                disabled={busy === "questions"}
                 className="rounded-full bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-60"
               >
-                {busy === "questions"
-                  ? "Ekleniyor..."
-                  : `Yeni Sorular Ekle (+${BATCH_SIZE})`}
+                {`Yeni Sorular Ekle (+${BATCH_SIZE})`}
               </button>
             </div>
           </div>

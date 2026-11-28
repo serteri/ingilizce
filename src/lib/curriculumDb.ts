@@ -12,6 +12,15 @@ const run = promisify(execFile);
 
 export type GuideWord = { word: string; pos: string; level: Level; source: string };
 export type GuideReference = { file: string; pages: number[] };
+export type GuideIdiom = {
+  term: string;
+  meaning: string;
+  /** A quoted sentence from a guide file that uses the idiom, when found. */
+  example: string;
+  level: Level;
+  source: string;
+};
+export type Folder = "grammar" | "words" | "idioms";
 
 const GUIDE = path.join(/* turbopackIgnore: true */ process.cwd(), "guide");
 
@@ -23,11 +32,11 @@ const PDFTOTEXT = [
   "C:\\Program Files\\Git\\mingw64\\bin\\pdftotext.exe",
 ].filter((x): x is string => Boolean(x));
 
-async function pdfText(file: string): Promise<string> {
+async function pdfText(file: string, mode = "-layout"): Promise<string> {
   let failure: unknown;
   for (const bin of PDFTOTEXT) {
     try {
-      const { stdout } = await run(bin, ["-layout", "-enc", "UTF-8", file, "-"], {
+      const { stdout } = await run(bin, [mode, "-enc", "UTF-8", file, "-"], {
         maxBuffer: 64 * 1024 * 1024,
         timeout: 90_000,
       });
@@ -40,7 +49,7 @@ async function pdfText(file: string): Promise<string> {
   throw failure;
 }
 
-export async function guideFiles(folder: "grammar" | "words"): Promise<string[]> {
+export async function guideFiles(folder: Folder): Promise<string[]> {
   try {
     const names = await readdir(path.join(/* turbopackIgnore: true */ GUIDE, folder));
     return names.filter((n) => n.toLowerCase().endsWith(".pdf")).sort();
@@ -149,4 +158,91 @@ export async function grammarReferences(keywords: string[]): Promise<GuideRefere
     }),
   );
   return found.filter((r) => r.pages.length > 0);
+}
+
+/** Rows of a two-column "IDIOM    MEANING" table. */
+function parseIdiomTable(text: string, source: string) {
+  const out: { term: string; meaning: string; source: string }[] = [];
+  let started = false;
+  // pdftotext writes CRLF line ends on Windows.
+  for (const line of text.split(/\r?\n|\f/)) {
+    // Only the capitalised header marks a table whose columns line up row by
+    // row; books with side-by-side paragraphs would pair the wrong texts.
+    if (/^\s*IDIOM\s{2,}MEANING/.test(line)) {
+      started = true;
+      continue;
+    }
+    if (!started) continue;
+    const m = /^(\S.*?)\s{2,}(\S.*)$/.exec(line);
+    if (m) {
+      out.push({ term: m[1].trim(), meaning: m[2].trim(), source });
+    } else if (out.length && /^\s{20,}\S/.test(line)) {
+      // A wrapped meaning continues on an indented line.
+      out[out.length - 1].meaning += ` ${line.trim()}`;
+    }
+  }
+  return out;
+}
+
+/** An idiom is as hard as its hardest word; unknown words count as B2. */
+function idiomLevel(term: string, words: Map<string, Level>): Level {
+  let hardest = 0;
+  for (const w of term.toLowerCase().match(/[a-z]+/g) ?? []) {
+    const level = words.get(w) ?? words.get(w.replace(/(s|ed|ing)$/, ""));
+    hardest = Math.max(hardest, LEVELS.indexOf(level ?? "B2"));
+  }
+  return LEVELS[hardest];
+}
+
+/** Idioms of every file in guide/idioms, graded with the guide word lists. */
+export function guideIdioms(): Promise<GuideIdiom[]> {
+  return once("idioms", async () => {
+    const files = await guideFiles("idioms");
+    const tables: ReturnType<typeof parseIdiomTable> = [];
+    const quotes: string[] = [];
+    for (const file of files) {
+      try {
+        const full = path.join(/* turbopackIgnore: true */ GUIDE, "idioms", file);
+        tables.push(...parseIdiomTable(await pdfText(full), file));
+        // Raw order keeps sentences of multi-column books together.
+        const raw = await pdfText(full, "-raw");
+        for (const m of raw.matchAll(/["“]([^"“”]{15,220})["”]/g)) {
+          const quote = m[1].replace(/\s+/g, " ").trim();
+          // A match that runs into a definition is not an example sentence.
+          if (!/(If (a|an|you|someone|something)|This (expression|term))/.test(quote)) {
+            quotes.push(quote);
+          }
+        }
+      } catch {
+        /* an unreadable file is skipped */
+      }
+    }
+    let words = new Map<string, Level>();
+    try {
+      words = new Map((await guideWords()).map((w) => [w.word.toLowerCase(), w.level]));
+    } catch {
+      /* grading falls back to B2 */
+    }
+    const lowered = quotes.map((q) => q.toLowerCase());
+    const seen = new Set<string>();
+    return tables
+      .filter((t) => {
+        const k = t.term.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .map((t) => {
+        const term = t.term.toLowerCase();
+        // Matches that open with the idiom itself are headings plus definitions.
+        const at = lowered.findIndex(
+          (q) => q.includes(term) && !/^((a|an|the) )?$/.test(q.slice(0, q.indexOf(term))),
+        );
+        return { ...t, example: at < 0 ? "" : quotes[at], level: idiomLevel(t.term, words) };
+      })
+      .sort(
+        (a, b) =>
+          LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.term.localeCompare(b.term),
+      );
+  });
 }

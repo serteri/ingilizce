@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SoundWave } from "@/components/anim/Effects";
+import GuideIdioms from "@/components/GuideIdioms";
 import { LIBRARIES, type Entry, type Library } from "@/data/library";
 import { LEVELS, type Level } from "@/data/levels";
 import { gameActions } from "@/lib/gameStore";
@@ -134,6 +135,7 @@ export default function LibrarySection({ id, level }: { id: Library["id"]; level
           </section>
         );
       })}
+      {id === "idioms" && <GuideIdioms level={level} />}
     </div>
   );
 }

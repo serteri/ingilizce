@@ -20,8 +20,6 @@ import { sentenceActions, useSentencePool } from "@/lib/sentenceStore";
 import { speakLines, stopSpeech } from "@/lib/speech";
 
 const SET_SIZE = 5;
-/** A background set is requested after this many finished sentences. */
-const REFILL_EVERY = 3;
 
 const small = "rounded-lg px-3 py-2 text-xs font-medium disabled:opacity-60";
 
@@ -458,10 +456,7 @@ export default function SentenceArena({ topicId }: { topicId: string }) {
   const [pinned, setPinned] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const [leaving, setLeaving] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const finished = useRef(0);
 
   // When everything has been solved, the oldest one comes back first.
   const fallback = unsolved[0] ?? done.find((k) => byKey.has(k)) ?? keys[0];
@@ -489,61 +484,28 @@ export default function SentenceArena({ topicId }: { topicId: string }) {
     go(candidate);
   }
 
-  /** Adds a new set. A background refill stays silent and never moves the user. */
-  async function newSet(background: boolean) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    if (!background) {
-      setBusy(true);
-      setNote(null);
+  /** Deals unseen sentences from the local generator. */
+  function newSet() {
+    const stored = new Set(extra.map(sentenceKey));
+    const items = localVariants(topicId)
+      .filter((x) => {
+        const k = sentenceKey(x);
+        return k !== key && !solved.has(k) && !stored.has(k);
+      })
+      .slice(0, SET_SIZE);
+    if (items.length) {
+      sentenceActions.add(topicId, items);
+      go(sentenceKey(items[0]));
     }
-    let items: Sentence[] = [];
-    try {
-      const r = await fetch("/api/generate-practice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "svompt_sentences",
-          topicId,
-          avoid: keys.filter((k) => solved.has(k) || extra.some((x) => sentenceKey(x) === k)).slice(-60),
-        }),
-      });
-      const d = await r.json();
-      if (Array.isArray(d.sentences)) {
-        items = (d.sentences as Sentence[]).filter((x) => !byKey.has(sentenceKey(x)));
-      }
-    } catch {
-      /* fall back to the local generator */
-    }
-    const fromAi = items.length > 0;
-    if (!fromAi && !background) {
-      const stored = new Set(extra.map(sentenceKey));
-      items = localVariants(topicId)
-        .filter((x) => {
-          const k = sentenceKey(x);
-          return k !== key && !solved.has(k) && !stored.has(k);
-        })
-        .slice(0, SET_SIZE);
-    }
-    if (items.length) sentenceActions.add(topicId, items);
-    if (!background) {
-      if (items.length) go(sentenceKey(items[0]));
-      setNote(
-        fromAi
-          ? `${items.length} yeni cümle yapay zekâ ile üretildi.`
-          : items.length
-            ? `Yapay zekâ şu an kullanılamıyor; yerel üreticiden ${items.length} cümle eklendi.`
-            : "Yapay zekâ şu an kullanılamıyor ve yerel yeni cümleler tükendi; çözdüklerin tekrar gelecek.",
-      );
-      setBusy(false);
-    }
-    inFlight.current = false;
+    setNote(
+      items.length
+        ? `${items.length} yeni cümle eklendi.`
+        : "Bu konunun tüm cümleleri açıldı; çözdüklerin tekrar gelecek.",
+    );
   }
 
   function handleDone() {
     sentenceActions.markDone(topicId, key);
-    finished.current += 1;
-    if (finished.current % REFILL_EVERY === 0) void newSet(true);
   }
 
   return (
@@ -551,11 +513,10 @@ export default function SentenceArena({ topicId }: { topicId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-slate-700">Cümleyi sen kur</p>
         <button
-          onClick={() => void newSet(false)}
-          disabled={busy}
+          onClick={newSet}
           className={`${small} bg-indigo-600 text-white hover:bg-indigo-500`}
         >
-          {busy ? "Üretiliyor..." : "✨ Yeni Cümle Seti Üret"}
+          ✨ Yeni Cümle Seti Üret
         </button>
       </div>
       <p className="text-xs text-slate-500">

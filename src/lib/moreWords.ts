@@ -7,8 +7,8 @@ const difficulty = (level: Level): CardWord["difficulty"] =>
   level < "B1" ? "easy" : level === "B1" ? "medium" : "hard";
 
 /**
- * New cards once a level's list is used up: AI first (full cards), otherwise
- * headwords from the local guide lists (no Turkish meaning or IPA).
+ * New cards once a level's list is used up: headwords from the local guide
+ * lists (they carry no Turkish meaning or IPA).
  */
 export async function moreWords(
   level: Level,
@@ -24,29 +24,6 @@ export async function moreWords(
       return true;
     });
   const added: CardWord[] = [];
-
-  try {
-    const r = await fetch("/api/generate-practice", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "words", level, avoid: known }),
-    });
-    const d = await r.json();
-    if (Array.isArray(d.words)) {
-      added.push(
-        ...take(
-          (d.words as { word: string; ipa: string; tr: string; examples: string[] }[]).map(
-            (w) => ({ ...w, example: w.examples[0], difficulty: difficulty(level) }),
-          ),
-        ),
-      );
-    }
-  } catch {
-    /* use the guide lists */
-  }
-  if (added.length >= need) {
-    return { added, note: "Hazır liste bitti; yeni kelimeler yapay zekâ ile üretildi." };
-  }
 
   try {
     const r = await fetch(`/api/curriculum?level=${level}`);
@@ -70,6 +47,6 @@ export async function moreWords(
     note:
       added.length >= need
         ? "Hazır liste bitti; yeni kelimeler guide/words listesinden açıldı."
-        : "Yeni kelime üretilemedi (yapay zekâ ve kaynak liste kullanılamıyor).",
+        : "guide/words listesinde açılacak yeni kelime bulunamadı.",
   };
 }

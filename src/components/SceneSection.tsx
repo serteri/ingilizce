@@ -3,42 +3,23 @@
 import { useState } from "react";
 import { Player } from "@/components/DialoguePlayer";
 import ReplyBuilder from "@/components/ReplyBuilder";
-import type { Snippet } from "@/data/grammar";
 import type { Level } from "@/data/levels";
 import { SCENES } from "@/data/scenes";
+import { dialogueActions, useDialogueState } from "@/lib/dialogueStore";
+import { sceneAt } from "@/lib/localDialogues";
 
 export default function SceneSection({ level }: { level: Level }) {
-  const [extra, setExtra] = useState<Snippet[]>([]);
+  const pool = useDialogueState();
   const [selected, setSelected] = useState(0);
   const [mode, setMode] = useState<"watch" | "build">("watch");
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const list = [...SCENES[level], ...extra];
+  // Generated scenes seen so far stay in the list, newest last.
+  const generated = Array.from({ length: pool.seen[level] ?? 0 }, (_, i) => sceneAt(level, i));
+  const list = [...SCENES[level], ...generated];
   const dialogue = list[selected] ?? list[0];
 
-  async function fresh() {
-    setBusy(true);
-    setNote(null);
-    try {
-      const r = await fetch("/api/generate-practice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "snippet",
-          title: "Real-life everyday conversation (cafe, work, travel or friends)",
-          level: `CEFR ${level}`,
-        }),
-      });
-      const d = await r.json();
-      if (!d.snippet?.lines?.length) throw new Error("no snippet");
-      setExtra((x) => [...x, d.snippet as Snippet]);
-      setSelected(list.length);
-      setNote("Yeni sahne yapay zekâ ile üretildi.");
-    } catch {
-      setSelected((selected + 1) % list.length);
-      setNote("Yapay zekâ şu an kullanılamıyor; sıradaki hazır sahne açıldı.");
-    }
-    setBusy(false);
+  function fresh() {
+    dialogueActions.next(level);
+    setSelected(list.length);
   }
 
   const pill = (on: boolean) =>
@@ -76,15 +57,13 @@ export default function SceneSection({ level }: { level: Level }) {
             {d.title}
           </button>
         ))}
-        <button onClick={fresh} disabled={busy} className={pill(false)}>
-          {busy ? "Üretiliyor..." : "✨ Yeni Sahne Üret"}
-        </button>
       </div>
-      {note && (
-        <p role="status" className="text-xs text-indigo-700">
-          {note}
-        </p>
-      )}
+      <button
+        onClick={fresh}
+        className="w-full rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+      >
+        ✨ Görmediğim Yeni Sahne
+      </button>
       {mode === "watch" ? (
         <Player key={dialogue.title + selected} dialogue={dialogue} />
       ) : (
