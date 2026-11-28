@@ -20,29 +20,74 @@ export type PlacementQuestion = {
   answer: string;
 };
 
-const q = (level: Level, prompt: string, answer: string, ...others: string[]) => ({
-  level,
-  prompt,
-  answer,
-  // Rotate the correct option so it is not always first.
-  options: [...others.slice(0, prompt.length % 3), answer, ...others.slice(prompt.length % 3)],
-});
+// The position of the correct option varies so it cannot be guessed.
+const POSITIONS = [1, 0, 2, 2, 1, 0, 1, 2, 0, 1];
 
+// Rows: prompt, correct answer, two distractors.
+function band(level: Level, rows: [string, string, string, string][]) {
+  const offset = LEVELS.indexOf(level) * 4;
+  return rows.map(([prompt, answer, ...others], i): PlacementQuestion => {
+    const options: string[] = [...others];
+    options.splice(POSITIONS[(offset + i) % POSITIONS.length], 0, answer);
+    return { level, prompt, answer, options };
+  });
+}
+
+/** Four questions per level, ordered easy to hard. */
 export const PLACEMENT: PlacementQuestion[] = [
-  q("A1", "She ___ a teacher.", "is", "are", "am"),
-  q("A1", "I ___ coffee every morning.", "drink", "drinks", "drinking"),
-  q("A2", "We ___ to Izmir last summer.", "went", "go", "have go"),
-  q("A2", "This bag is ___ than that one.", "cheaper", "more cheap", "cheapest"),
-  q("B1", "I ___ here since 2020.", "have lived", "live", "am living"),
-  q("B1", "The bridge ___ in 1973.", "was built", "built", "has build"),
-  q("B2", "If I ___ more time, I would travel.", "had", "have", "would have"),
-  q("B2", "She said she ___ call me later.", "would", "will to", "is"),
-  q("C1", "Never ___ such a beautiful view.", "have I seen", "I have seen", "I saw"),
-  q("C1", "If you had told me, I ___ here now.", "wouldn't be", "won't be", "hadn't been"),
+  ...band("A1", [
+    ["She ___ a teacher.", "is", "are", "am"],
+    ["I ___ coffee every morning.", "drink", "drinks", "drinking"],
+    ["___ you like music?", "Do", "Are", "Does"],
+    ["There ___ two chairs in the room.", "are", "is", "be"],
+  ]),
+  ...band("A2", [
+    ["We ___ to Izmir last summer.", "went", "go", "have go"],
+    ["This bag is ___ than that one.", "cheaper", "more cheap", "cheapest"],
+    ["Look at those clouds. It ___ rain.", "is going to", "will to", "goes to"],
+    ["I ___ TV when you called.", "was watching", "watched to", "am watching"],
+  ]),
+  ...band("B1", [
+    ["I ___ here since 2020.", "have lived", "live", "am living"],
+    ["The bridge ___ in 1973.", "was built", "built", "has build"],
+    ["If it rains, we ___ at home.", "will stay", "would stayed", "stayed"],
+    ["You ___ wear a uniform; it's optional.", "don't have to", "mustn't", "can't"],
+  ]),
+  ...band("B2", [
+    ["If I ___ more time, I would travel.", "had", "have", "would have"],
+    ["She said she ___ call me the next day.", "would", "will to", "is"],
+    ["If we had left earlier, we ___ the train.", "would have caught", "would catch", "had caught"],
+    ["I wish I ___ speak Spanish.", "could", "can", "will"],
+  ]),
+  ...band("C1", [
+    ["Never ___ such a beautiful view.", "have I seen", "I have seen", "I saw"],
+    ["If you had told me, I ___ so worried now.", "wouldn't be", "won't be", "hadn't been"],
+    ["___ I need is a long holiday.", "What", "That", "Which"],
+    ["No sooner had we sat down ___ the phone rang.", "than", "when", "that"],
+  ]),
 ];
 
-/** Climbs the levels while the learner answers at least one of each pair. */
+/** A band is passed with this many correct answers out of four. */
+export const PASS = 3;
+
+/** Correct and asked counts per level band. */
+export function placementScores(answers: (string | undefined)[]) {
+  return LEVELS.map((level) => {
+    const asked = PLACEMENT.map((q, i) => ({ q, i })).filter((x) => x.q.level === level);
+    return {
+      level,
+      total: asked.length,
+      correct: asked.filter((x) => answers[x.i] === x.q.answer).length,
+    };
+  });
+}
+
+/** The highest level reached without failing a band below it. */
 export function placementLevel(answers: (string | undefined)[]): Level {
-  const score = PLACEMENT.filter((x, i) => answers[i] === x.answer).length;
-  return LEVELS[Math.max(0, Math.min(4, Math.ceil(score / 2) - 1))];
+  let result: Level = "A1";
+  for (const b of placementScores(answers)) {
+    if (b.correct < PASS) break;
+    result = b.level;
+  }
+  return result;
 }

@@ -73,6 +73,26 @@ const SENTENCES_SCHEMA = {
   required: ["sentences"],
 };
 
+const WORDS_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    words: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          word: { type: "STRING" },
+          ipa: { type: "STRING" },
+          tr: { type: "STRING" },
+          examples: { type: "ARRAY", items: { type: "STRING" } },
+        },
+        required: ["word", "ipa", "tr", "examples"],
+      },
+    },
+  },
+  required: ["words"],
+};
+
 function str(v: unknown, max = 400) {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
@@ -155,6 +175,36 @@ export async function POST(request: Request) {
   }
 
   const kind = body.kind;
+  if (kind === "words") {
+    const level = str(body.level, 10);
+    const avoid = Array.isArray(body.avoid)
+      ? body.avoid.slice(-300).map((x) => str(x, 60).toLowerCase())
+      : [];
+    try {
+      const r = await callGemini(
+        apiKey,
+        `Give exactly 5 useful English words for a Turkish-speaking learner at CEFR ${level}. For each: "word", "ipa" between slashes, "tr" (short Turkish meaning) and "examples": 5 different natural sentences at this level using the word. Do not use any of these: ${avoid.join(", ")}`,
+        WORDS_SCHEMA,
+        1,
+      );
+      const raw = (r.data as { words?: Record<string, unknown>[] } | null)?.words;
+      const words = (Array.isArray(raw) ? raw : [])
+        .map((w) => ({
+          word: str(w.word, 60),
+          ipa: str(w.ipa, 60),
+          tr: str(w.tr, 120),
+          examples: Array.isArray(w.examples)
+            ? w.examples.map((x) => str(x, 200)).filter(Boolean).slice(0, 5)
+            : [],
+        }))
+        .filter(
+          (w) => w.word && w.tr && w.examples.length === 5 && !avoid.includes(w.word.toLowerCase()),
+        );
+      return Response.json({ configured: true, words });
+    } catch {
+      return Response.json({ configured: true, warning: "Could not generate words" });
+    }
+  }
   if (kind !== "questions" && kind !== "snippet" && kind !== "svompt_sentences") {
     return Response.json(
       { error: "kind must be questions, snippet or svompt_sentences" },

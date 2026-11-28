@@ -3,10 +3,13 @@
 import { useMemo, useRef, useState } from "react";
 import { SoundWave, Sparks } from "@/components/anim/Effects";
 import GuideWords from "@/components/GuideWords";
+import WordDialogues from "@/components/WordDialogues";
 import type { Difficulty } from "@/data/lessons";
 import type { Level } from "@/data/levels";
 import { levelWords } from "@/data/vocabulary";
-import { DAILY_WORDS, useVocabState, vocabActions } from "@/lib/vocabStore";
+import { sentencesFor, type CardWord } from "@/data/wordExtras";
+import { moreWords } from "@/lib/moreWords";
+import { DAILY_WORDS, openCount, useVocabState, vocabActions } from "@/lib/vocabStore";
 
 const DIFF_STYLE: Record<Difficulty, { label: string; cls: string }> = {
   easy: { label: "Kolay", cls: "bg-emerald-50 text-emerald-700" },
@@ -57,10 +60,32 @@ export default function VocabSection({ level }: { level: Level }) {
     setSpeaking(current.current ? key : null);
   }
 
-  const all = useMemo(() => levelWords(level), [level]);
-  const words = all.slice(0, vocab.unlocked);
+  const core = useMemo(() => levelWords(level), [level]);
+  const all: CardWord[] = [...core, ...(vocab.extra[level] ?? [])];
+  const words = all.slice(0, openCount(vocab, level));
   const locked = all.length - words.length;
   const learnedCount = words.filter((w) => vocab.learned.includes(w.word)).length;
+  // The set opened last.
+  const newest = words.slice(
+    Math.floor((words.length - 1) / DAILY_WORDS) * DAILY_WORDS,
+  );
+  const [busy, setBusy] = useState(false);
+
+  async function openMore() {
+    if (busy) return;
+    setInfo(null);
+    if (locked >= DAILY_WORDS) {
+      vocabActions.unlockMore(level, words.length);
+      return;
+    }
+    // Not enough locked cards left: top the pool up first.
+    setBusy(true);
+    const need = DAILY_WORDS - locked;
+    const { added, note } = await moreWords(level, all.map((w) => w.word), need);
+    vocabActions.unlockMore(level, words.length, added);
+    setInfo(note);
+    setBusy(false);
+  }
 
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -88,10 +113,11 @@ export default function VocabSection({ level }: { level: Level }) {
             {vocab.paused ? "⏸ Duraklatıldı (Paused)" : "▶ Günlük +5 Aktif"}
           </button>
           <button
-            onClick={() => vocabActions.unlockMore()}
+            onClick={openMore}
+            disabled={busy || !vocab.ready}
             className="rounded-full bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-500"
           >
-            Yeni +{DAILY_WORDS} Kelime Aç
+            {busy ? "Yeni kelimeler hazırlanıyor..." : `Yeni +${DAILY_WORDS} Kelime Aç`}
           </button>
         </div>
       </div>
@@ -147,23 +173,39 @@ export default function VocabSection({ level }: { level: Level }) {
                 </span>
               </div>
               <p className="text-sm text-blue-700">{w.tr}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Okunuş: <span className="font-mono">{w.ipa}</span>{" "}
-                <span className="text-slate-400">(ˈ = vurgulu hece)</span>
+              {w.ipa && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Okunuş: <span className="font-mono">{w.ipa}</span>{" "}
+                  <span className="text-slate-400">(ˈ = vurgulu hece)</span>
+                </p>
+              )}
+              <p className="mt-2 text-[11px] font-semibold uppercase text-slate-500">
+                Örnek cümleler
               </p>
-              <p className="mt-1 text-sm italic text-slate-700">“{w.example}”</p>
+              <ol className="mt-1 space-y-1">
+                {sentencesFor(w).map((sentence, k) => (
+                  <li key={sentence} className="flex items-start gap-1.5 text-sm text-slate-700">
+                    <button
+                      onClick={() => play(`${w.word}:${k}`, sentence)}
+                      aria-label={`Cümleyi dinle: ${sentence}`}
+                      className={`shrink-0 rounded-md px-1 text-xs ring-1 ${
+                        speaking === `${w.word}:${k}`
+                          ? "bg-blue-600 ring-blue-600"
+                          : "bg-white ring-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      🔊
+                    </button>
+                    <span className="italic">{sentence}</span>
+                  </li>
+                ))}
+              </ol>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => play(`${w.word}:word`, w.word)}
                   className="rounded-lg bg-white px-2.5 py-1 text-xs text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
                 >
                   🔊 Kelime
-                </button>
-                <button
-                  onClick={() => play(`${w.word}:example`, w.example)}
-                  className="rounded-lg bg-white px-2.5 py-1 text-xs text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
-                >
-                  🔊 Cümle
                 </button>
                 {speaking?.startsWith(`${w.word}:`) && (
                   <SoundWave className="text-blue-600" />
@@ -189,14 +231,12 @@ export default function VocabSection({ level }: { level: Level }) {
         })}
       </ul>
 
-      {locked > 0 && (
-        <p className="rounded-xl border border-dashed border-slate-300 p-3 text-center text-sm text-slate-500">
-          🔒 {locked} kelime daha kilitli.{" "}
-          {vocab.paused
-            ? "Günlük ilerleme duraklatıldı."
-            : "Her gün 5 yeni kelime açılır."}
-        </p>
-      )}
+      <p className="rounded-xl border border-dashed border-slate-300 p-3 text-center text-sm text-slate-500">
+        {locked > 0 ? `🔒 ${locked} kelime daha kilitli. ` : "Hazır listenin tamamı açık. "}
+        {vocab.paused ? "Günlük ilerleme duraklatıldı." : "Her gün 5 yeni kelime açılır."}
+      </p>
+
+      <WordDialogues words={newest} />
 
       <GuideWords level={level} />
     </div>

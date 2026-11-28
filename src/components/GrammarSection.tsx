@@ -22,32 +22,11 @@ import {
 import type { Level } from "@/data/levels";
 import { gameActions } from "@/lib/gameStore";
 import { grammarActions, useGrammarState } from "@/lib/grammarStore";
+import { isCorrect } from "@/lib/answers";
 import { useStagedValue } from "@/lib/motion";
 import { speakLines, stopSpeech } from "@/lib/speech";
 
 const card = "rounded-2xl border border-slate-200 bg-white shadow-sm";
-
-function normalize(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/^'/, "")
-    .replace(/won't/g, "will not")
-    .replace(/can't|cannot/g, "can not")
-    .replace(/n't/g, " not")
-    .replace(/'ll/g, " will")
-    .replace(/'m/g, " am")
-    .replace(/'re/g, " are")
-    .replace(/[.,!?]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function isCorrect(q: Question, given: string) {
-  const g = normalize(given);
-  if (!g) return false;
-  return [q.answer, ...(q.alts ?? [])].some((a) => normalize(a) === g);
-}
 
 type Check = { ok: boolean; text: string; tries?: number };
 type Item = { id: string; q: Question; repeat: boolean };

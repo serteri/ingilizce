@@ -1,5 +1,7 @@
 /** Core bilingual vocabulary per level, with IPA. */
 import type { Level } from "./levels";
+import { WORD_BANK } from "./wordBank";
+import type { CardWord } from "./wordExtras";
 import { LESSONS, sortWords, type Word } from "./lessons";
 
 // Rows: word|IPA|Turkish|example
@@ -91,15 +93,31 @@ const CORE: Record<Level, Word[]> = {
 // Words from the speaking lessons join the level that matches their difficulty.
 const FROM_LESSONS: Record<Word["difficulty"], Level> = { easy: "A2", medium: "B1", hard: "B2" };
 
+const DIFFICULTY: Record<Level, Word["difficulty"]> = {
+  A1: "easy",
+  A2: "easy",
+  B1: "medium",
+  B2: "hard",
+  C1: "hard",
+};
+
+function bank(level: Level): CardWord[] {
+  return WORD_BANK[level].map((row) => {
+    const [word, ipa, tr, kind, frame, example] = row.split("|");
+    return { word, ipa, tr, kind: kind as CardWord["kind"], frame, example, difficulty: DIFFICULTY[level] };
+  });
+}
+
 /** Easy-to-hard cards of one level, without duplicates. */
-export function levelWords(level: Level): Word[] {
+export function levelWords(level: Level): CardWord[] {
   const extra = sortWords(LESSONS.flatMap((l) => l.words)).filter(
     (w) => FROM_LESSONS[w.difficulty] === level,
   );
-  const seen = new Set<string>();
-  return [...CORE[level], ...extra].filter((w) => {
-    if (seen.has(w.word)) return false;
-    seen.add(w.word);
-    return true;
-  });
+  const merged = new Map<string, CardWord>();
+  // A bank row adds sentence patterns to a core card with the same word.
+  for (const w of [...CORE[level], ...bank(level), ...extra]) {
+    const old = merged.get(w.word);
+    merged.set(w.word, old ? { ...w, ...old, kind: old.kind ?? (w as CardWord).kind, frame: old.frame ?? (w as CardWord).frame } : w);
+  }
+  return [...merged.values()];
 }

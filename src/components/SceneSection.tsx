@@ -48,7 +48,9 @@ export default function SceneSection({ level }: { level: Level }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">Gerçek Hayat Sahneleri · {level}</h2>
+      <h2 className="text-lg font-semibold">
+        Gerçek Hayat Sahneleri · {level} · {list.length} sahne
+      </h2>
       <div className="grid gap-2 sm:grid-cols-2">
         {(
           [
@@ -68,7 +70,7 @@ export default function SceneSection({ level }: { level: Level }) {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-xl bg-slate-50 p-2">
         {list.map((d, i) => (
           <button key={`${i}-${d.title}`} onClick={() => setSelected(i)} className={pill(d === dialogue)}>
             {d.title}

@@ -1,6 +1,7 @@
 /** Real-life conversation scenes for each level. */
 import type { Snippet } from "./grammar";
-import type { Level } from "./levels";
+import { LEVELS, type Level } from "./levels";
+import { templateScenes } from "./sceneTemplates";
 
 // Rows: speaker|English|Turkish
 function scene(title: string, explanation: string, rows: string[]): Snippet {
@@ -14,7 +15,7 @@ function scene(title: string, explanation: string, rows: string[]): Snippet {
   };
 }
 
-export const SCENES: Record<Level, Snippet[]> = {
+const FEATURED: Record<Level, Snippet[]> = {
   A1: [
     scene("☕ Kafede sipariş", "Kibar sipariş için 'Can I have ...?' kullanılır.", [
       "A|Hello! What would you like?|Merhaba! Ne istersiniz?",
@@ -100,3 +101,8 @@ export const SCENES: Record<Level, Snippet[]> = {
     ]),
   ],
 };
+
+/** Two longer hand-written scenes followed by thirty situation scenes. */
+export const SCENES = Object.fromEntries(
+  LEVELS.map((l) => [l, [...FEATURED[l], ...templateScenes(l)]]),
+) as Record<Level, Snippet[]>;

@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import StatBadge from "@/components/anim/StatBadge";
 import GrammarSection from "@/components/GrammarSection";
+import LevelExam from "@/components/LevelExam";
 import LevelGate from "@/components/LevelGate";
 import LibrarySection from "@/components/LibrarySection";
 import SceneSection from "@/components/SceneSection";
@@ -77,7 +78,9 @@ export default function Home() {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const vocab = useVocabState();
   const grammar = useGrammarState();
-  const { level: saved, ready: levelReady } = useLevel();
+  const { level: saved, max, failedAt, ready: levelReady } = useLevel();
+  const [examOpen, setExamOpen] = useState(false);
+  const ceiling = LEVELS.indexOf(max ?? "A1");
   const level: Level = saved ?? "A1";
   const choosing = levelReady && !saved;
   const levelTopics = TOPICS.filter((t) => t.level === level);
@@ -127,11 +130,21 @@ export default function Home() {
                   onChange={(e) => setLevel(e.target.value as Level)}
                   className="rounded-full bg-white px-2 py-0.5 text-slate-900"
                 >
-                  {LEVELS.map((l) => (
-                    <option key={l}>{l}</option>
+                  {LEVELS.map((l, i) => (
+                    <option key={l} value={l} disabled={i > ceiling}>
+                      {i > ceiling ? `🔒 ${l}` : l}
+                    </option>
                   ))}
                 </select>
               </label>
+            )}
+            {saved && ceiling < LEVELS.length - 1 && (
+              <button
+                onClick={() => setExamOpen(true)}
+                className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-300 hover:bg-blue-50"
+              >
+                🔐 Seviye Kilidini Aç
+              </button>
             )}
             <StatBadge
               value={game.xp}
@@ -208,6 +221,9 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {choosing && <LevelGate />}
+        {!choosing && examOpen && max && (
+          <LevelExam key={`exam-${max}`} max={max} failedAt={failedAt} onClose={() => setExamOpen(false)} />
+        )}
         {/* Content is keyed by level so it restarts when the level changes. */}
         {!choosing && (
           <div key={level}>
