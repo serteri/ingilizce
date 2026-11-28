@@ -7,6 +7,7 @@ import DialogueStage, {
   type Speaker,
 } from "@/components/anim/DialogueStage";
 import Reveal from "@/components/anim/Reveal";
+import GuidePages from "@/components/GuidePages";
 import PracticeStage from "@/components/PracticeStage";
 import TenseTimeline from "@/components/TenseTimeline";
 import WordOrderBlocks from "@/components/WordOrderBlocks";
@@ -18,6 +19,7 @@ import {
   type Question,
   type Snippet,
 } from "@/data/grammar";
+import type { Level } from "@/data/levels";
 import { gameActions } from "@/lib/gameStore";
 import { grammarActions, useGrammarState } from "@/lib/grammarStore";
 import { useStagedValue } from "@/lib/motion";
@@ -455,30 +457,34 @@ async function generate(
 }
 
 export default function GrammarSection({
+  level,
   onPractice,
 }: {
+  level: Level;
   onPractice?: (topicId: string) => void;
 }) {
+  // Topics of the chosen level; each level unlocks on its own.
+  const topics = TOPICS.filter((t) => t.level === level);
   const g = useGrammarState();
   const {
     target: selectedId,
     shown: shownId,
     leaving,
     set: setSelectedId,
-  } = useStagedValue(TOPICS[0].id);
+  } = useStagedValue(topics[0].id);
   const [readyShown, setReadyShown] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<"questions" | "snippet" | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const unlocked = (i: number) =>
-    i === 0 || g.completed.includes(TOPICS[i - 1].id);
+    i === 0 || g.completed.includes(topics[i - 1].id);
   const idx = Math.max(
     0,
-    TOPICS.findIndex((t) => t.id === shownId),
+    topics.findIndex((t) => t.id === shownId),
   );
-  const topic = TOPICS[idx];
+  const topic = topics[idx];
   const done = g.completed.includes(topic.id);
-  const next = TOPICS[idx + 1];
+  const next = topics[idx + 1];
 
   const count =
     INITIAL_QUESTIONS + BATCH_SIZE * ((g.manual[topic.id] ?? 0) + g.days);
@@ -532,10 +538,11 @@ export default function GrammarSection({
     <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <aside className={`${card} h-fit p-3`}>
         <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Konular · {g.completed.length}/{TOPICS.length} tamamlandı
+          {level} Konuları ·{" "}
+          {topics.filter((t) => g.completed.includes(t.id)).length}/{topics.length} tamamlandı
         </p>
         <ol className="space-y-1">
-          {TOPICS.map((t, i) => {
+          {topics.map((t, i) => {
             const open = unlocked(i);
             const finished = g.completed.includes(t.id);
             return (
@@ -746,6 +753,8 @@ export default function GrammarSection({
           <QuestionList key={topic.id} items={items} />
         </section>
 
+        <GuidePages key={`guide-${topic.id}`} topicId={topic.id} />
+
         <footer className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
           {done ? (
             <>
@@ -767,11 +776,7 @@ export default function GrammarSection({
               onClick={() => grammarActions.complete(topic.id)}
               className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
             >
-              {idx === 0
-                ? "Anladım, Gramer Konularına Geç"
-                : next
-                  ? "Konuyu Tamamla ve Sonrakini Aç"
-                  : "Konuyu Tamamla"}
+              {next ? "Konuyu Tamamla ve Sonrakini Aç" : "Konuyu Tamamla"}
             </button>
           )}
         </footer>

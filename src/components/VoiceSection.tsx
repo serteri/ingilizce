@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import VoiceSession, { type VoiceStatus } from "@/components/VoiceSession";
-import { LESSONS, type Stage } from "@/data/lessons";
+import { TOPICS } from "@/data/grammar";
+import type { Stage } from "@/data/lessons";
+import type { Level } from "@/data/levels";
 
 const FREE = "free";
 
@@ -13,16 +15,22 @@ const STAGE_OPTIONS: { stage: Stage; label: string; hint: string }[] = [
 ];
 
 export default function VoiceSection({
+  level,
   onStatus,
   onLeave,
   preset,
 }: {
+  level: Level;
   onStatus: (s: VoiceStatus) => void;
   onLeave: () => void;
   /** Topic picked from a grammar snippet; applied once per nonce. */
   preset?: { lessonId: string; nonce: number } | null;
 }) {
-  const [lessonId, setLessonId] = useState<string>(LESSONS[0].id);
+  const topics = TOPICS.filter((t) => t.level === level);
+  const [chosen, setLessonId] = useState<string>(topics[0].id);
+  // A topic of another level falls back to the first one of this level.
+  const lessonId =
+    chosen === FREE || topics.some((t) => t.id === chosen) ? chosen : topics[0].id;
   const [stage, setStage] = useState<Stage>("end_conversation");
   const [seenNonce, setSeenNonce] = useState(0);
   if (preset && preset.nonce !== seenNonce) {
@@ -30,9 +38,12 @@ export default function VoiceSection({
     setLessonId(preset.lessonId);
     setStage("end_conversation");
   }
-  const [active, setActive] = useState<{ lessonId?: string; stage: Stage } | null>(
-    null,
-  );
+  // The level is frozen for a running session.
+  const [active, setActive] = useState<{
+    lessonId?: string;
+    stage: Stage;
+    level: Level;
+  } | null>(null);
 
   const free = lessonId === FREE;
 
@@ -43,6 +54,7 @@ export default function VoiceSection({
           <VoiceSession
             lessonId={active.lessonId}
             stage={active.stage}
+            level={active.level}
             onStatus={onStatus}
             onLeave={() => {
               setActive(null);
@@ -54,7 +66,7 @@ export default function VoiceSection({
         <div className="anim-scene space-y-5">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Sesli Konuşma
+              Sesli Konuşma · {level}
             </h2>
             <p className="text-sm text-slate-600">
               Öğretmenle konuş. Dersin bitmesini beklemen gerekmez; istediğin
@@ -68,7 +80,7 @@ export default function VoiceSection({
             </p>
             <div className="flex flex-wrap gap-2">
               {[
-                ...LESSONS.map((l) => ({ id: l.id, title: l.title })),
+                ...topics.map((t) => ({ id: t.id, title: t.title })),
                 { id: FREE, title: "Serbest sohbet" },
               ].map((l, i) => (
                 <button
@@ -111,7 +123,7 @@ export default function VoiceSection({
 
           <button
             onClick={() =>
-              setActive({ lessonId: free ? undefined : lessonId, stage })
+              setActive({ lessonId: free ? undefined : lessonId, stage, level })
             }
             className="w-full rounded-xl bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-500"
           >

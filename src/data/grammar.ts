@@ -1,41 +1,10 @@
+import { ADVANCED_TOPICS } from "./grammarAdvanced";
+import { LEVELS, type Level } from "./levels";
+import { fill, fix, pick } from "./questions";
+import type { Question } from "./questions";
 import { LESSONS } from "./lessons";
 
-export type Question = {
-  prompt: string;
-  answer: string;
-  /** Other accepted answers. */
-  alts?: string[];
-  /** Free-form production task: no automatic check, only a model answer. */
-  open?: boolean;
-  /** "fill" (default) types an answer; "choice" picks from options; "fix" corrects a wrong sentence. */
-  kind?: "fill" | "choice" | "fix";
-  options?: string[];
-  /** Short Turkish grammar explanation shown after checking. */
-  why?: string;
-  /** Stable id for questions generated at runtime. */
-  id?: string;
-};
-
-export const fill = (prompt: string, answer: string, why?: string, alts?: string[]): Question => ({
-  prompt,
-  answer,
-  why,
-  alts,
-});
-export const pick = (prompt: string, options: string[], answer: string, why: string): Question => ({
-  kind: "choice",
-  prompt,
-  options,
-  answer,
-  why,
-});
-export const fix = (wrong: string, answer: string, why: string, alts?: string[]): Question => ({
-  kind: "fix",
-  prompt: `Hatayı bul ve doğru cümleyi yaz: “${wrong}”`,
-  answer,
-  why,
-  alts,
-});
+export { fill, fix, pick, type Question };
 
 export type Example = { en: string; tr: string; note?: string };
 
@@ -45,7 +14,7 @@ export type Snippet = {
   explanation: string;
 };
 
-export type GrammarTopic = {
+export type BaseTopic = {
   id: string;
   title: string;
   level: string;
@@ -60,6 +29,12 @@ export type GrammarTopic = {
   mistakes?: { wrong: string; right: string; why: string }[];
   /** Ordered easy → hard. The first INITIAL_QUESTIONS are shown at the start. */
   questions: Question[];
+};
+
+export type GrammarTopic = BaseTopic & {
+  level: Level;
+  /** Lower-case search terms used to find pages in the local guide books. */
+  keywords: string[];
 };
 
 export const INITIAL_QUESTIONS = 3;
@@ -105,7 +80,7 @@ function fromLesson(
     summary?: string;
     focus?: string;
   },
-): GrammarTopic {
+): BaseTopic {
   const l = lesson(id);
   return {
     id,
@@ -122,7 +97,7 @@ function fromLesson(
   };
 }
 
-const sentenceStructure: GrammarTopic = {
+const sentenceStructure: BaseTopic = {
   id: "sentence-structure",
   title: "0. İngilizce Cümle Yapısı ve Türkçe ile Farkı",
   level: "Başlangıç",
@@ -223,7 +198,7 @@ const sentenceStructure: GrammarTopic = {
 const f = (prompt: string, answer: string, why?: string, alts?: string[]) =>
   fill(prompt, answer, why, alts);
 
-const beHaveDo: GrammarTopic = {
+const beHaveDo: BaseTopic = {
   id: "be-have-do",
   title: "1. Be, Have, Do & There Is",
   level: "Başlangıç",
@@ -322,7 +297,7 @@ const beHaveDo: GrammarTopic = {
   ],
 };
 
-const pastContinuous: GrammarTopic = {
+const pastContinuous: BaseTopic = {
   id: "past-continuous",
   title: "5. Past Continuous & Past Simple",
   level: "Orta",
@@ -404,7 +379,7 @@ const pastContinuous: GrammarTopic = {
   ],
 };
 
-const modalsIf: GrammarTopic = {
+const modalsIf: BaseTopic = {
   id: "perfect-continuous-modals-if",
   title: "8. Present Perfect Continuous, Modals & If Basics",
   level: "İleri",
@@ -509,7 +484,7 @@ const modalsIf: GrammarTopic = {
   ],
 };
 
-export const TOPICS: GrammarTopic[] = [
+const BASE_TOPICS: BaseTopic[] = [
   sentenceStructure,
   beHaveDo,
   fromLesson("present-simple", "Kolay", {
@@ -860,3 +835,30 @@ export const TOPICS: GrammarTopic[] = [
   }),
   modalsIf,
 ];
+
+// Level and guide search terms per topic, listed from easy to hard.
+const PLAN: [id: string, level: Level, keywords: string[]][] = [
+  ["sentence-structure", "A1", ["word order"]],
+  ["be-have-do", "A1", ["there is", "have got"]],
+  ["present-simple", "A1", ["present simple", "simple present"]],
+  ["present-continuous", "A1", ["present continuous", "present progressive"]],
+  ["past-simple", "A2", ["past simple", "simple past"]],
+  ["past-continuous", "A2", ["past continuous", "past progressive"]],
+  ["future-going-to-will", "A2", ["going to", "future"]],
+  ["comparatives", "A2", ["comparative", "superlative"]],
+  ["present-perfect", "B1", ["present perfect"]],
+  ["perfect-continuous-modals-if", "B1", ["perfect continuous", "perfect progressive"]],
+  ["passive-voice", "B1", ["passive"]],
+  ["conditionals", "B2", ["conditional"]],
+  ["reported-speech", "B2", ["reported speech", "indirect speech"]],
+  ["inversion", "C1", ["inversion"]],
+  ["mixed-cleft", "C1", ["cleft", "mixed conditional"]],
+];
+
+export const TOPICS: GrammarTopic[] = LEVELS.flatMap((lv) =>
+  PLAN.filter((row) => row[1] === lv).map(([id, level, keywords]) => {
+    const t = [...BASE_TOPICS, ...ADVANCED_TOPICS].find((x) => x.id === id)!;
+    // Old numeric prefixes would not match the order inside a level.
+    return { ...t, title: t.title.replace(/^\d+\.\s*/, ""), level, keywords };
+  }),
+);

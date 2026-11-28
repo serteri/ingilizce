@@ -3,21 +3,39 @@
 import { useCallback, useState } from "react";
 import StatBadge from "@/components/anim/StatBadge";
 import GrammarSection from "@/components/GrammarSection";
+import LevelGate from "@/components/LevelGate";
+import LibrarySection from "@/components/LibrarySection";
+import SceneSection from "@/components/SceneSection";
 import VocabSection from "@/components/VocabSection";
 import VoiceSection from "@/components/VoiceSection";
 import type { VoiceStatus } from "@/components/VoiceSession";
 import { TOPICS } from "@/data/grammar";
-import { LESSONS } from "@/data/lessons";
+import { LEVELS, type Level } from "@/data/levels";
+import { LIBRARIES } from "@/data/library";
 import { useGameState } from "@/lib/gameStore";
 import { useGrammarState } from "@/lib/grammarStore";
+import { setLevel, useLevel } from "@/lib/levelStore";
 import { useStagedValue } from "@/lib/motion";
 import { useVocabState } from "@/lib/vocabStore";
 
-type Section = "grammar" | "vocab" | "voice";
+type Section =
+  | "grammar"
+  | "vocab"
+  | "adjectives"
+  | "adverbs"
+  | "patterns"
+  | "idioms"
+  | "scenes"
+  | "voice";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "grammar", label: "Gramer" },
   { id: "vocab", label: "Kelimeler" },
+  { id: "adjectives", label: "Sıfatlar" },
+  { id: "adverbs", label: "Zarflar" },
+  { id: "patterns", label: "Fiil Kalıpları" },
+  { id: "idioms", label: "Deyimler" },
+  { id: "scenes", label: "Sahneler" },
   { id: "voice", label: "Sesli Konuşma" },
 ];
 
@@ -59,6 +77,10 @@ export default function Home() {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const vocab = useVocabState();
   const grammar = useGrammarState();
+  const { level: saved, ready: levelReady } = useLevel();
+  const level: Level = saved ?? "A1";
+  const choosing = levelReady && !saved;
+  const levelTopics = TOPICS.filter((t) => t.level === level);
 
   const handleStatus = useCallback((s: VoiceStatus) => setStatus(s), []);
   const handleLeave = useCallback(() => setStatus(null), []);
@@ -67,14 +89,13 @@ export default function Home() {
   );
   const game = useGameState();
 
-  // Grammar topics that match a voice lesson use it; others fall back to free chat.
-  const handlePractice = useCallback((topicId: string) => {
-    setPreset({
-      lessonId: LESSONS.some((l) => l.id === topicId) ? topicId : "free",
-      nonce: Date.now(),
-    });
-    setSection("voice");
-  }, [setSection]);
+  const handlePractice = useCallback(
+    (topicId: string) => {
+      setPreset({ lessonId: topicId, nonce: Date.now() });
+      setSection("voice");
+    },
+    [setSection],
+  );
 
   const stage = (id: Section) =>
     shown === id ? `block ${leaving ? "anim-leave" : "anim-scene"}` : "hidden";
@@ -90,11 +111,28 @@ export default function Home() {
             <p className="text-xs text-slate-500">
               {SECTIONS.find((s) => s.id === section)?.label}
               {" · "}
-              Gramer {grammar.ready ? grammar.completed.length : 0}/
-              {TOPICS.length}
+              {level} Gramer{" "}
+              {grammar.ready
+                ? levelTopics.filter((t) => grammar.completed.includes(t.id)).length
+                : 0}
+              /{levelTopics.length}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {saved && (
+              <label className="flex items-center gap-1 rounded-full bg-blue-600 py-1 pl-3 pr-1 text-xs font-semibold text-white">
+                Seviye
+                <select
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value as Level)}
+                  className="rounded-full bg-white px-2 py-0.5 text-slate-900"
+                >
+                  {LEVELS.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <StatBadge
               value={game.xp}
               ready={game.ready}
@@ -149,12 +187,14 @@ export default function Home() {
             <StatusChip status={status} />
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 px-4 pb-2">
+        <nav
+          className={`mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 ${choosing ? "hidden" : ""}`}
+        >
           {SECTIONS.map((s) => (
             <button
               key={s.id}
               onClick={() => setSection(s.id)}
-              className={`rounded-lg px-4 py-1.5 text-sm transition ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-sm transition ${
                 section === s.id
                   ? "bg-blue-600 font-medium text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -167,15 +207,33 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <div className={stage("grammar")}>
-          <GrammarSection onPractice={handlePractice} />
-        </div>
-        <div className={stage("vocab")}>
-          <VocabSection />
-        </div>
+        {choosing && <LevelGate />}
+        {/* Content is keyed by level so it restarts when the level changes. */}
+        {!choosing && (
+          <div key={level}>
+            <div className={stage("grammar")}>
+              <GrammarSection level={level} onPractice={handlePractice} />
+            </div>
+            <div className={stage("vocab")}>
+              <VocabSection level={level} />
+            </div>
+            {LIBRARIES.map((l) => (
+              <div key={l.id} className={stage(l.id)}>
+                <LibrarySection id={l.id} level={level} />
+              </div>
+            ))}
+            {/* Mounted only while open so playback stops on leaving. */}
+            {shown === "scenes" && (
+              <div className={stage("scenes")}>
+                <SceneSection level={level} />
+              </div>
+            )}
+          </div>
+        )}
         {/* Kept mounted so a running voice session survives tab switches. */}
         <div className={stage("voice")}>
           <VoiceSection
+            level={level}
             onStatus={handleStatus}
             onLeave={handleLeave}
             preset={preset}

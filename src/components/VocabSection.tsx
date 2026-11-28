@@ -2,7 +2,10 @@
 
 import { useMemo, useRef, useState } from "react";
 import { SoundWave, Sparks } from "@/components/anim/Effects";
-import { LESSONS, sortWords, type Difficulty } from "@/data/lessons";
+import GuideWords from "@/components/GuideWords";
+import type { Difficulty } from "@/data/lessons";
+import type { Level } from "@/data/levels";
+import { levelWords } from "@/data/vocabulary";
 import { DAILY_WORDS, useVocabState, vocabActions } from "@/lib/vocabStore";
 
 const DIFF_STYLE: Record<Difficulty, { label: string; cls: string }> = {
@@ -35,7 +38,7 @@ function speak(
   }
 }
 
-export default function VocabSection() {
+export default function VocabSection({ level }: { level: Level }) {
   const vocab = useVocabState();
   const [info, setInfo] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState<string | null>(null);
@@ -54,10 +57,7 @@ export default function VocabSection() {
     setSpeaking(current.current ? key : null);
   }
 
-  const all = useMemo(
-    () => sortWords(LESSONS.flatMap((l) => l.words)),
-    [],
-  );
+  const all = useMemo(() => levelWords(level), [level]);
   const words = all.slice(0, vocab.unlocked);
   const locked = all.length - words.length;
   const learnedCount = words.filter((w) => vocab.learned.includes(w.word)).length;
@@ -66,7 +66,7 @@ export default function VocabSection() {
     <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm">
         <span className="text-slate-700">
-          Öğrenilen:{" "}
+          {level} · Öğrenilen:{" "}
           <b className="text-emerald-700">
             {learnedCount}/{words.length}
           </b>
@@ -197,6 +197,8 @@ export default function VocabSection() {
             : "Her gün 5 yeni kelime açılır."}
         </p>
       )}
+
+      <GuideWords level={level} />
     </div>
   );
 }

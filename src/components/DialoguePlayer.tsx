@@ -90,7 +90,7 @@ function usePlayer(lines: Line[]) {
   return { index, playing, message, play, stop };
 }
 
-function Player({ dialogue }: { dialogue: Snippet }) {
+export function Player({ dialogue }: { dialogue: Snippet }) {
   const [showTr, setShowTr] = useState(true);
   const { index, playing, message, play, stop } = usePlayer(dialogue.lines);
   const spoken = dialogue.lines.slice(0, index + 1);

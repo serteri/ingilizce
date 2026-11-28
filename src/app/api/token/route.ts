@@ -1,5 +1,8 @@
 import { AccessToken } from "livekit-server-sdk";
+import { TOPICS } from "@/data/grammar";
+import { isLevel } from "@/data/levels";
 import { STAGE_VALUES, getLesson, type Stage } from "@/data/lessons";
+import { levelWords } from "@/data/vocabulary";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -8,6 +11,7 @@ export async function GET(request: Request) {
   const scenario = searchParams.get("scenario");
   const lessonId = searchParams.get("lessonId");
   const stageParam = searchParams.get("stage");
+  const level = searchParams.get("level");
 
   if (!room || !username) {
     return Response.json(
@@ -29,21 +33,24 @@ export async function GET(request: Request) {
   let metadata: Record<string, unknown> = { scenario };
   if (lessonId) {
     const lesson = getLesson(lessonId);
-    if (!lesson) {
+    const topic = TOPICS.find((t) => t.id === lessonId);
+    if (!lesson && !topic) {
       return Response.json({ error: "Unknown lessonId" }, { status: 400 });
     }
     const stage: Stage = STAGE_VALUES.includes(stageParam as Stage)
       ? (stageParam as Stage)
       : "end_conversation";
+    const words = lesson?.words ?? levelWords(topic!.level).slice(0, 12);
     metadata = {
-      lessonId: lesson.id,
-      tenseTopic: lesson.tenseTopic,
-      grammarFocus: lesson.grammarFocus,
-      targetWords: lesson.words.map((w) => w.word),
-      examples: lesson.examples.map((e) => e.en),
+      lessonId,
+      tenseTopic: lesson?.tenseTopic ?? topic!.title,
+      grammarFocus: lesson?.grammarFocus ?? topic!.focus,
+      targetWords: words.map((w) => w.word),
+      examples: (lesson?.examples ?? topic!.examples).map((e) => e.en),
       stage,
     };
   }
+  if (isLevel(level)) metadata = { ...metadata, level };
 
   const at = new AccessToken(apiKey, apiSecret, {
     identity: username,

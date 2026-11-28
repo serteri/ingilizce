@@ -45,3 +45,6 @@ venv/
 .venv/
 __pycache__/
 *.pyc
+
+# local reference books (copyrighted, never committed)
+/guide/

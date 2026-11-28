@@ -266,11 +266,13 @@ export type VoiceStatus = { conn: string; agent: boolean };
 export default function VoiceSession({
   lessonId,
   stage,
+  level,
   onLeave,
   onStatus,
 }: {
   lessonId?: string;
   stage: string;
+  level?: string;
   onLeave: () => void;
   onStatus?: (s: VoiceStatus) => void;
 }) {
@@ -285,6 +287,7 @@ export default function VoiceSession({
     const params = new URLSearchParams({
       room: `lesson-${id}`,
       username: `student-${id}`,
+      ...(level ? { level } : {}),
       ...(lessonId
         ? { lessonId, stage }
         : { scenario: "Daily casual conversation" }),
@@ -300,7 +303,7 @@ export default function VoiceSession({
     return () => {
       cancelled = true;
     };
-  }, [lessonId, stage]);
+  }, [lessonId, stage, level]);
 
   useEffect(() => {
     onStatus?.({ conn: error ? `Hata: ${error}` : connState, agent: agentIn });

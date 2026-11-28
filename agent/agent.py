@@ -73,6 +73,22 @@ STAGE_GUIDES = {
 }
 
 
+LEVEL_GUIDES = {
+    "A1": "Use very short sentences and the most common words. Speak slowly. Ask one simple question at a time and offer choices if the student is stuck.",
+    "A2": "Use simple sentences and everyday vocabulary. Speak a little slowly. Ask about daily life, past events and plans.",
+    "B1": "Use natural but clear English. Ask the student to describe experiences and give reasons.",
+    "B2": "Speak at a natural pace with some idiomatic language. Ask for opinions, comparisons and hypothetical situations.",
+    "C1": "Speak as with a fluent adult, using nuanced vocabulary and idioms. Challenge the student to argue, hedge and emphasise.",
+}
+
+
+def level_guide(meta: dict) -> str:
+    level = meta.get("level")
+    if level not in LEVEL_GUIDES:
+        return ""
+    return f"\n\nStudent level: CEFR {level}. {LEVEL_GUIDES[level]}"
+
+
 def parse_metadata(metadata: str | None) -> dict:
     if not metadata:
         return {}
@@ -90,7 +106,7 @@ def build_instructions(meta: dict) -> tuple[str, str]:
     if not lesson_id:
         scenario = parse_scenario(json.dumps(meta))
         return (
-            INSTRUCTIONS_TEMPLATE.format(scenario=scenario),
+            INSTRUCTIONS_TEMPLATE.format(scenario=scenario) + level_guide(meta),
             "Greet the student warmly in exactly 2 short sentences, "
             "then start the scenario with your first in-character line or question.",
         )
@@ -112,6 +128,7 @@ Rules:
 - Always end with a short, clear question or prompt so the student does most of the talking.
 - Do not interrupt for small grammar mistakes. If a mistake changes the meaning or breaks the target grammar, gently use the correct form inside your own sentence.
 - Never give a long grammar explanation, never use markdown or lists. Plain spoken English only."""
+    instructions += level_guide(meta)
     greeting = (
         "Greet the student warmly in 2 short sentences, mention in a few words what you will practice, "
         "and ask your first short question."
@@ -130,7 +147,10 @@ async def entrypoint(ctx: JobContext):
     scenario = parse_scenario(participant.metadata)
     instructions, greeting = build_instructions(meta)
     logger.info(
-        "lesson=%s stage=%s", meta.get("lessonId", "-"), meta.get("stage", "-")
+        "lesson=%s stage=%s level=%s",
+        meta.get("lessonId", "-"),
+        meta.get("stage", "-"),
+        meta.get("level", "-"),
     )
     logger.info(
         "student joined: %s (scenario: %s)", participant.identity, scenario
