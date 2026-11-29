@@ -3,9 +3,11 @@
 import { useCallback, useState } from "react";
 import StatBadge from "@/components/anim/StatBadge";
 import GrammarSection from "@/components/GrammarSection";
+import HomeScreen from "@/components/HomeScreen";
 import LevelExam from "@/components/LevelExam";
 import LevelGate from "@/components/LevelGate";
 import LibrarySection from "@/components/LibrarySection";
+import ResetDialog from "@/components/ResetDialog";
 import SceneSection from "@/components/SceneSection";
 import VocabSection from "@/components/VocabSection";
 import VoiceSection from "@/components/VoiceSection";
@@ -80,9 +82,12 @@ export default function Home() {
   const grammar = useGrammarState();
   const { level: saved, max, failedAt, ready: levelReady } = useLevel();
   const [examOpen, setExamOpen] = useState(false);
+  const [atHome, setAtHome] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const ceiling = LEVELS.indexOf(max ?? "A1");
   const level: Level = saved ?? "A1";
   const choosing = levelReady && !saved;
+  const home = atHome && !choosing;
   const levelTopics = TOPICS.filter((t) => t.level === level);
 
   const handleStatus = useCallback((s: VoiceStatus) => setStatus(s), []);
@@ -122,6 +127,21 @@ export default function Home() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {saved && (
+              <button
+                onClick={() => setAtHome(true)}
+                aria-pressed={home}
+                className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100"
+              >
+                🏠 Ana Sayfa
+              </button>
+            )}
+            <button
+              onClick={() => setResetOpen(true)}
+              className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50"
+            >
+              ♻️ Eğitimi Sıfırla
+            </button>
             {saved && (
               <label className="flex items-center gap-1 rounded-full bg-blue-600 py-1 pl-3 pr-1 text-xs font-semibold text-white">
                 Seviye
@@ -201,7 +221,7 @@ export default function Home() {
           </div>
         </div>
         <nav
-          className={`mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 ${choosing ? "hidden" : ""}`}
+          className={`mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 ${choosing || home ? "hidden" : ""}`}
         >
           {SECTIONS.map((s) => (
             <button
@@ -221,11 +241,24 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {choosing && <LevelGate />}
+        {home && max && (
+          <HomeScreen
+            level={level}
+            max={max}
+            voiceActive={status !== null}
+            onContinue={() => setAtHome(false)}
+            onUnlock={() => {
+              setAtHome(false);
+              setExamOpen(true);
+            }}
+          />
+        )}
         {!choosing && examOpen && max && (
           <LevelExam key={`exam-${max}`} max={max} failedAt={failedAt} onClose={() => setExamOpen(false)} />
         )}
         {/* Content is keyed by level so it restarts when the level changes. */}
-        {!choosing && (
+        {/* Unmounted at home so lesson audio stops. */}
+        {!choosing && !home && (
           <div key={level}>
             <div className={stage("grammar")}>
               <GrammarSection level={level} onPractice={handlePractice} />
@@ -247,7 +280,7 @@ export default function Home() {
           </div>
         )}
         {/* Kept mounted so a running voice session survives tab switches. */}
-        <div className={stage("voice")}>
+        <div className={home || choosing ? "hidden" : stage("voice")}>
           <VoiceSection
             level={level}
             onStatus={handleStatus}
@@ -256,6 +289,7 @@ export default function Home() {
           />
         </div>
       </main>
+      {resetOpen && <ResetDialog onClose={() => setResetOpen(false)} />}
     </div>
   );
 }
