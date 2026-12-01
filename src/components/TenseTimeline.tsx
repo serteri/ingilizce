@@ -97,13 +97,43 @@ const SCENES: Record<string, Scene> = {
     time: { en: "just · already · yet · ever", tr: "az önce · çoktan · henüz · hiç" },
     caption: "Geçmişten bugüne köprü: olay geçmişte oldu ama sonucu şu an hâlâ var.",
   },
-  "perfect-continuous-modals-if": {
+  "present-perfect-continuous": {
     span: [120, NOW_X],
     examples: [ex("I have been waiting for an hour.", "Bir saattir bekliyorum.")],
     bars: [{ from: 120, to: NOW_X, color: BLUE }],
     points: [at(NOW_X)],
     time: { en: "for an hour · since 9 o'clock", tr: "bir saattir · saat 9'dan beri" },
     caption: "Geçmişte başlayıp Now'a kadar kesintisiz süren eylem.",
+  },
+  "first-conditional": {
+    span: [NOW_X, FUTURE_X],
+    examples: [
+      ex("If it rains,", "Yağmur yağarsa,", AMBER),
+      ex("we will stay in.", "evde kalacağız.", GREEN),
+    ],
+    points: [at(400, AMBER), at(510, GREEN)],
+    time: { en: "tomorrow · later · soon", tr: "yarın · sonra · yakında" },
+    caption: "Koşul de sonuç da gelecekte; ama if'ten sonra present kullanılır.",
+  },
+  "past-perfect": {
+    span: [110, 210],
+    examples: [
+      ex("The train had left", "Tren gitmişti", PURPLE),
+      ex("when we arrived.", "biz vardığımızda.", AMBER),
+    ],
+    points: [at(110, PURPLE), at(210, AMBER)],
+    time: { en: "before · by the time · already", tr: "önce · -ene kadar · çoktan" },
+    caption: "İki geçmiş olaydan önce olanı had + V3 ile anlatılır.",
+  },
+  "modals-deduction": {
+    span: [150, NOW_X],
+    examples: [
+      ex("He must have left.", "Gitmiş olmalı.", PURPLE),
+      ex("He must be home now.", "Şimdi evde olmalı."),
+    ],
+    points: [at(150, PURPLE), at(NOW_X)],
+    time: { en: "must have (past) · must (now)", tr: "geçmiş tahmini · şimdiki tahmin" },
+    caption: "have + V3 tahmini geçmişe taşır.",
   },
   "passive-voice": {
     span: [PAST_X, FUTURE_X],
@@ -137,7 +167,7 @@ const SCENES: Record<string, Scene> = {
     time: { en: "that day · the next day · before", tr: "o gün · ertesi gün · önce" },
     caption: "Geçmişte söylenen söz şimdi aktarılırken zaman bir adım geri kayar.",
   },
-  "mixed-cleft": {
+  "mixed-conditionals": {
     span: [130, NOW_X],
     examples: [
       ex("If I had studied...", "Çalışmış olsaydım...", PURPLE),

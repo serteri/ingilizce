@@ -1,0 +1,336 @@
+/** Focused topics for A1, A2 and B1. Written for this app, not copied from books. */
+import type { BaseTopic } from "./grammar";
+import { chat, topic } from "./grammarAdvanced";
+import { fill as f, fix, pick } from "./questions";
+
+export const MORE_TOPICS: BaseTopic[] = [
+  // ---- A1
+  topic({
+    id: "articles-plurals",
+    title: "A / An / The & Plurals",
+    summary: "Tanımlıklar ve çoğul isimler",
+    focus: "Articles a, an, the and regular and irregular plural nouns",
+    sections: [
+      [
+        "Articles / Tanımlıklar",
+        "Use a before a consonant sound and an before a vowel sound: a car, an apple. → Sessiz sesle a, sesli sesle an kullanılır.",
+        "Use a/an for one thing mentioned first; the for a known thing: I saw a dog. The dog was small. → İlk söyleyişte a/an, bilinen şey için the.",
+        "No article for general plurals: I like books. → Genel çoğullarda tanımlık gelmez.",
+      ],
+      [
+        "Plurals / Çoğullar",
+        "Add -s or -es: books, boxes. → -s ya da -es eklenir.",
+        "Irregular: man → men, child → children, person → people. → Düzensiz çoğullar ezberlenir.",
+      ],
+    ],
+    phrases: ["an hour|bir saat", "the same|aynısı", "a lot of people|birçok insan"],
+    examples: [
+      "I have a brother.|Bir erkek kardeşim var.|ilk kez: a",
+      "She eats an apple.|O bir elma yer.|sesli sesle an",
+      "The window is open.|Pencere açık.|belli bir pencere",
+      "Children like games.|Çocuklar oyun sever.|genel çoğul",
+    ],
+    mistakes: [
+      "She is a engineer.|She is an engineer.|Sesli sesle başlayan kelimeden önce an gelir.",
+      "I have two childs.|I have two children.|child düzensizdir.",
+      "I am doctor.|I am a doctor.|Meslek söylerken a/an gerekir.",
+    ],
+    snippet: chat("Odamda", "İlk söyleyişte a/an, ikinci söyleyişte the kullanılıyor.", [
+      "A|Is there a desk in your room?|Odanda bir masa var mı?",
+      "B|Yes, there is a desk and an old lamp.|Evet, bir masa ve eski bir lamba var.",
+      "A|Where is the lamp?|Lamba nerede?",
+      "B|The lamp is on the desk, next to two books.|Lamba masanın üstünde, iki kitabın yanında.",
+    ]),
+    questions: [
+      pick("I need ___ umbrella.", ["an", "a", "the two"], "an", "Sesli sesle başlıyor."),
+      fix("He is a honest man.", "He is an honest man", "honest sessiz h ile sesli sesle başlar."),
+      f("one box, two ___", "boxes", "x ile biten: -es."),
+      pick("There is a cat outside. ___ cat is black.", ["The", "A", "An"], "The", "Artık bilinen kedi."),
+      f("one woman, two ___", "women"),
+      fix("I like the music in general.", "I like music in general", "Genel anlamda the gelmez."),
+    ],
+  }),
+  topic({
+    id: "can-imperatives",
+    title: "Can, Can't & Imperatives",
+    summary: "Yetenek, izin ve emir cümleleri",
+    focus: "Can and can't for ability and permission; imperatives",
+    sections: [
+      [
+        "Can / Yapabilmek",
+        "can + base verb: I can swim. → can'den sonra yalın fiil gelir.",
+        "The same form for all subjects: She can drive. → he/she için -s eklenmez.",
+        "Questions and permission: Can I sit here? → İzin istemek için de kullanılır.",
+      ],
+      ["Imperatives / Emirler", "Use the base verb: Open your book. → Emirde yalın fiil kullanılır.", "Negative: Don't touch it. → Olumsuzu Don't ile kurulur."],
+    ],
+    phrases: ["Can I help you?|Yardım edebilir miyim?", "Don't worry.|Merak etme.", "Come in, please.|Buyurun, girin."],
+    examples: [
+      "I can speak a little English.|Biraz İngilizce konuşabilirim.|yetenek",
+      "She can't come today.|Bugün gelemez.|can't",
+      "Can I use your phone?|Telefonunu kullanabilir miyim?|izin",
+      "Please sit down.|Lütfen oturun.|emir",
+    ],
+    mistakes: [
+      "He can to swim.|He can swim.|can'den sonra to gelmez.",
+      "She cans cook.|She can cook.|can hiçbir öznede -s almaz.",
+      "No open the door.|Don't open the door.|Olumsuz emir Don't ile kurulur.",
+    ],
+    snippet: chat("Sınıfta", "Kibar istek Can I ile, talimat ise yalın fiille veriliyor.", [
+      "A|Can I open the window?|Pencereyi açabilir miyim?",
+      "B|Yes, you can. Please close the door.|Evet. Lütfen kapıyı kapat.",
+      "A|I can't hear the teacher.|Öğretmeni duyamıyorum.",
+      "B|Come and sit here.|Gel buraya otur.",
+    ]),
+    questions: [
+      pick("Birds ___ fly.", ["can", "cans", "can to"], "can", "can değişmez."),
+      f("___ not smoke here. (olumsuz emir)", "Do", "Do not + yalın fiil."),
+      fix("Can she sings?", "Can she sing", "can'den sonra yalın fiil."),
+      f("I ___ (can / olumsuz) find my keys.", "can't", "cannot / can't.", ["cannot"]),
+      pick("___ quiet, please.", ["Be", "Are", "Being"], "Be", "Emir: yalın be."),
+      f("___ you help me, please?", "Can"),
+    ],
+  }),
+  // ---- A2
+  topic({
+    id: "quantifiers",
+    title: "Some, Any, Much & Many",
+    summary: "Sayılabilen ve sayılamayan isimler",
+    focus: "Countable and uncountable nouns with some, any, much, many, a few, a little",
+    sections: [
+      [
+        "Countable or not / Sayılır mı?",
+        "Countable: apples, chairs. Uncountable: water, money. → Sayılamayanlar çoğul eki almaz.",
+        "some in positive sentences, any in negatives and questions. → Olumluda some, olumsuz ve soruda any.",
+        "many + plural, much + uncountable. → many çoğulla, much sayılamayanla.",
+        "a few apples, a little milk. → az miktar: a few / a little.",
+      ],
+    ],
+    phrases: ["How much is it?|Ne kadar?", "How many are there?|Kaç tane var?", "a lot of|çok miktarda"],
+    examples: [
+      "There is some milk in the fridge.|Dolapta biraz süt var.|some",
+      "We don't have any eggs.|Hiç yumurtamız yok.|any",
+      "How much money do you need?|Ne kadar paraya ihtiyacın var?|much",
+      "I have a few friends here.|Burada birkaç arkadaşım var.|a few",
+    ],
+    mistakes: [
+      "I need some informations.|I need some information.|information sayılamaz.",
+      "How much people came?|How many people came?|people sayılabilir: many.",
+      "I don't have some time.|I don't have any time.|Olumsuzda any.",
+    ],
+    snippet: chat("Alışveriş listesi", "any soru ve olumsuzda, some olumluda geliyor.", [
+      "A|Do we have any bread?|Hiç ekmeğimiz var mı?",
+      "B|No, but we have some rice.|Hayır ama biraz pirinç var.",
+      "A|How many tomatoes do we need?|Kaç domates lazım?",
+      "B|Just a few, and a little oil.|Birkaç tane ve biraz yağ.",
+    ]),
+    questions: [
+      pick("There isn't ___ sugar.", ["any", "some", "many"], "any", "Olumsuzda any."),
+      pick("How ___ chairs are there?", ["many", "much", "little"], "many", "Sayılabilen çoğul."),
+      fix("I have much friends.", "I have many friends", "friends sayılabilir."),
+      f("Would you like ___ tea? (ikram)", "some", "İkramda soruda da some."),
+      f("There is a ___ milk left. (az)", "little"),
+      fix("She gave me an advice.", "She gave me some advice", "advice sayılamaz."),
+    ],
+  }),
+  topic({
+    id: "prepositions-time-place",
+    title: "Prepositions of Time & Place",
+    summary: "in, on, at ile zaman ve yer",
+    focus: "Prepositions in, on and at for time and place",
+    sections: [
+      ["Time / Zaman", "at for clock times: at nine. → Saatlerde at.", "on for days and dates: on Monday. → Gün ve tarihlerde on.", "in for months, years, seasons: in May, in 2020. → Ay, yıl ve mevsimde in."],
+      ["Place / Yer", "in a room or city, on a surface, at a point: in Ankara, on the table, at the door. → İçinde in, üstünde on, noktada at."],
+    ],
+    phrases: ["at the weekend|hafta sonu", "in the morning|sabahleyin", "at home|evde"],
+    examples: [
+      "The class starts at nine.|Ders dokuzda başlar.|saat: at",
+      "I play tennis on Fridays.|Cumaları tenis oynarım.|gün: on",
+      "She was born in April.|Nisanda doğdu.|ay: in",
+      "Your keys are on the chair.|Anahtarların sandalyenin üstünde.|yüzey: on",
+    ],
+    mistakes: [
+      "See you in Monday.|See you on Monday.|Günlerde on.",
+      "I wake up on seven.|I wake up at seven.|Saatlerde at.",
+      "He is in home.|He is at home.|Kalıp: at home.",
+    ],
+    snippet: chat("Randevu ayarlama", "Saat at, gün on, ay in ile söyleniyor.", [
+      "A|Are you free on Thursday?|Perşembe boş musun?",
+      "B|Yes, after work, at six.|Evet, işten sonra altıda.",
+      "A|Let's meet at the station.|İstasyonda buluşalım.",
+      "B|Fine. The concert is in June, right?|Tamam. Konser haziranda, değil mi?",
+    ]),
+    questions: [
+      pick("The meeting is ___ 3 o'clock.", ["at", "on", "in"], "at", "Saat."),
+      pick("My birthday is ___ July.", ["in", "on", "at"], "in", "Ay."),
+      fix("We met at Sunday.", "We met on Sunday", "Gün: on."),
+      f("The picture is ___ the wall.", "on", "Yüzey."),
+      f("I live ___ Izmir.", "in", "Şehir."),
+      f("He waited ___ the bus stop.", "at"),
+    ],
+  }),
+  // ---- B1
+  topic({
+    id: "present-perfect-continuous",
+    title: "Present Perfect Continuous",
+    summary: "have been + -ing ile süre",
+    focus: "Present perfect continuous with for and since compared with present perfect simple",
+    sections: [
+      [
+        "Use / Kullanım",
+        "have/has been + -ing: an activity continuing until now. → Şimdiye kadar süren eylem.",
+        "for + a period, since + a starting point. → for süre, since başlangıç.",
+        "Simple shows a result, continuous shows duration: I've painted two walls / I've been painting all day. → Simple sonucu, continuous süreyi vurgular.",
+        "State verbs (know, like) stay simple: I've known her for years. → Durum fiilleri -ing almaz.",
+      ],
+    ],
+    phrases: ["How long have you been waiting?|Ne zamandır bekliyorsun?", "since this morning|bu sabahtan beri", "all day|bütün gün"],
+    examples: [
+      "I have been studying for two hours.|İki saattir ders çalışıyorum.|for",
+      "It has been raining since noon.|Öğleden beri yağmur yağıyor.|since",
+      "She has been learning Spanish lately.|Son zamanlarda İspanyolca öğreniyor.|lately",
+      "Your eyes are red. Have you been crying?|Gözlerin kızarmış. Ağladın mı?|belirti",
+    ],
+    mistakes: [
+      "I am waiting for an hour.|I have been waiting for an hour.|Süre varsa present perfect continuous.",
+      "He has been knowing me since 2010.|He has known me since 2010.|know durum fiilidir.",
+      "We have been living here since five years.|We have been living here for five years.|Süre: for.",
+    ],
+    snippet: chat("Yorgun arkadaş", "Süre ve süreklilik have been + -ing ile anlatılıyor.", [
+      "A|You look tired. What have you been doing?|Yorgun görünüyorsun. Ne yapıyordun?",
+      "B|I've been cleaning since eight.|Sekizden beri temizlik yapıyorum.",
+      "A|Have you finished?|Bitirdin mi?",
+      "B|I've done two rooms, but not the kitchen.|İki oda bitti, mutfak kaldı.",
+    ]),
+    questions: [
+      pick("She ___ here since June.", ["has been working", "is working", "works"], "has been working", "since → perfect continuous."),
+      f("We ___ (walk) for two hours.", "have been walking", "have been + -ing."),
+      fix("How long are you learning English?", "How long have you been learning English", "How long + perfect continuous."),
+      pick("I've been waiting ___ 20 minutes.", ["for", "since", "from"], "for", "Süre."),
+      f("He ___ (read) all afternoon.", "has been reading"),
+      fix("I have been having this car for years.", "I have had this car for years", "have (sahiplik) durum fiilidir."),
+    ],
+  }),
+  topic({
+    id: "modals-obligation",
+    title: "Modals: Obligation & Advice",
+    summary: "must, have to, should: zorunluluk ve tavsiye",
+    focus: "Must, have to, don't have to, mustn't and should for obligation and advice",
+    sections: [
+      [
+        "Meaning / Anlam",
+        "must / have to = necessary: You must wear a helmet. → Zorunluluk.",
+        "mustn't = prohibited: You mustn't smoke. → Yasak.",
+        "don't have to = not necessary: You don't have to pay. → Gerek yok.",
+        "should = advice: You should rest. → Tavsiye.",
+      ],
+    ],
+    phrases: ["You should see this.|Bunu görmelisin.", "Do I have to?|Mecbur muyum?", "You mustn't be late.|Geç kalmamalısın."],
+    examples: [
+      "I have to work on Saturday.|Cumartesi çalışmak zorundayım.|dış zorunluluk",
+      "You must not park here.|Buraya park edemezsin.|yasak",
+      "We don't have to hurry.|Acele etmek zorunda değiliz.|gerek yok",
+      "You should drink more water.|Daha çok su içmelisin.|tavsiye",
+    ],
+    mistakes: [
+      "You must to go.|You must go.|must'tan sonra to gelmez.",
+      "She have to study.|She has to study.|he/she/it: has to.",
+      "You mustn't pay; it's free.|You don't have to pay; it's free.|Gereksizlik: don't have to.",
+    ],
+    snippet: chat("Yeni iş kuralları", "have to kural, mustn't yasak, should tavsiye bildiriyor.", [
+      "A|Do I have to wear a uniform?|Üniforma giymek zorunda mıyım?",
+      "B|No, you don't have to, but you should look smart.|Hayır ama şık görünmelisin.",
+      "A|Can I eat at my desk?|Masamda yiyebilir miyim?",
+      "B|You mustn't eat near the machines.|Makinelerin yanında yemek yasak.",
+    ]),
+    questions: [
+      pick("It's free. You ___ pay.", ["don't have to", "mustn't", "should"], "don't have to", "Gerek yok."),
+      pick("You ___ use your phone while driving.", ["mustn't", "don't have to", "should"], "mustn't", "Yasak."),
+      fix("He has to goes now.", "He has to go now", "to + yalın fiil."),
+      f("You look ill. You ___ see a doctor. (tavsiye)", "should", "Tavsiye."),
+      f("She ___ (have to) get up early.", "has to"),
+      fix("Should I to call him?", "Should I call him", "should + yalın fiil."),
+    ],
+  }),
+  topic({
+    id: "first-conditional",
+    title: "Zero & First Conditionals",
+    summary: "Gerçek ve olası koşullar",
+    focus: "Zero conditional for facts and first conditional with if + present and will",
+    sections: [
+      [
+        "Two types / İki tür",
+        "Zero: If + present, present: If you heat ice, it melts. → Her zaman doğru olan.",
+        "First: If + present, will + verb: If it rains, we'll stay in. → Gelecekte olası durum.",
+        "No will after if. → if'ten sonra will gelmez.",
+        "unless = if not: Unless you hurry, you'll be late. → unless: -mezsen.",
+      ],
+    ],
+    phrases: ["If I were free...|Boş olsam...", "unless it rains|yağmur yağmazsa", "as soon as|-er -mez"],
+    examples: [
+      "If you mix red and yellow, you get orange.|Kırmızı ve sarıyı karıştırırsan turuncu olur.|zero",
+      "If she calls, I will tell her.|Ararsa ona söylerim.|first",
+      "We will miss the bus unless we run.|Koşmazsak otobüsü kaçırırız.|unless",
+      "If I finish early, I might join you.|Erken bitirirsem size katılabilirim.|might",
+    ],
+    mistakes: [
+      "If it will rain, we will cancel.|If it rains, we will cancel.|if'ten sonra present.",
+      "If you will heat water, it boils.|If you heat water, it boils.|Genel gerçek: present, present.",
+      "Unless you don't study, you'll fail.|Unless you study, you'll fail.|unless zaten olumsuzdur.",
+    ],
+    snippet: chat("Piknik planı", "if'ten sonra present, sonuçta will kullanılıyor.", [
+      "A|What will we do if it rains?|Yağmur yağarsa ne yapacağız?",
+      "B|If it rains, we'll eat inside.|Yağarsa içeride yeriz.",
+      "A|And if Ali is late?|Ya Ali geç kalırsa?",
+      "B|We'll start unless he calls.|Aramazsa başlarız.",
+    ]),
+    questions: [
+      pick("If I ___ him, I'll give him the book.", ["see", "will see", "saw"], "see", "if + present."),
+      f("If you heat ice, it ___ (melt).", "melts", "Genel gerçek."),
+      fix("If she will come, we'll be happy.", "If she comes, we'll be happy", "if'ten sonra will yok."),
+      pick("___ you leave now, you'll miss it.", ["Unless", "If", "When not"], "Unless", "Şimdi çıkmazsan."),
+      f("If we hurry, we ___ (catch) the train.", "will catch"),
+      f("I'll call you if I ___ (have) time.", "have"),
+    ],
+  }),
+  topic({
+    id: "relative-clauses",
+    title: "Relative Clauses",
+    summary: "who, which, that, where ile ilgi cümleleri",
+    focus: "Defining relative clauses with who, which, that, where and whose",
+    sections: [
+      [
+        "Relative words / İlgi sözcükleri",
+        "who for people, which for things, that for both. → İnsan who, nesne which, ikisi that.",
+        "where for places, whose for possession. → Yer where, sahiplik whose.",
+        "The object pronoun can be left out: the film (that) I saw. → Nesne konumundaysa düşebilir.",
+      ],
+    ],
+    phrases: ["the person who...|...olan kişi", "the place where...|...olduğu yer", "the thing that...|...olan şey"],
+    examples: [
+      "She is the woman who lives next door.|Yan dairede oturan kadın o.|who",
+      "This is the phone which I bought.|Aldığım telefon bu.|which",
+      "That is the café where we met.|Tanıştığımız kafe orası.|where",
+      "I know a man whose son is a pilot.|Oğlu pilot olan bir adam tanıyorum.|whose",
+    ],
+    mistakes: [
+      "The man which called is my uncle.|The man who called is my uncle.|İnsan için who.",
+      "This is the book that I read it.|This is the book that I read.|Fazladan it kullanılmaz.",
+      "The town where I was born in is small.|The town where I was born is small.|where edat gerektirmez.",
+    ],
+    snippet: chat("Fotoğraf albümü", "Kişi ve yerler who ile where kullanılarak tanımlanıyor.", [
+      "A|Who is the girl who is waving?|El sallayan kız kim?",
+      "B|That's the friend whose house we visited.|Evine gittiğimiz arkadaş.",
+      "A|Is this the beach where you swam?|Yüzdüğün sahil bu mu?",
+      "B|Yes, and that's the boat that we hired.|Evet, bu da kiraladığımız tekne.",
+    ]),
+    questions: [
+      pick("A chef is a person ___ cooks.", ["who", "which", "where"], "who", "İnsan."),
+      pick("That's the shop ___ I work.", ["where", "which", "who"], "where", "Yer."),
+      fix("The car who is red is mine.", "The car which is red is mine", "Nesne: which/that.", ["The car that is red is mine"]),
+      f("The boy ___ bike was stolen is upset.", "whose", "Sahiplik."),
+      f("This is the song ___ I love. (nesne)", "that", undefined, ["which"]),
+      fix("She is the doctor who she helped me.", "She is the doctor who helped me", "Fazladan she."),
+    ],
+  }),
+];

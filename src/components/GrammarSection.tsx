@@ -424,7 +424,9 @@ export default function GrammarSection({
   const [note, setNote] = useState<string | null>(null);
 
   const unlocked = (i: number) =>
-    i === 0 || g.completed.includes(topics[i - 1].id);
+    i === 0 ||
+    g.completed.includes(topics[i].id) ||
+    g.completed.includes(topics[i - 1].id);
   const idx = Math.max(
     0,
     topics.findIndex((t) => t.id === shownId),

@@ -18,7 +18,7 @@ type Compact = {
   questions: Question[];
 };
 
-function topic(c: Compact): BaseTopic {
+export function topic(c: Compact): BaseTopic {
   const split = (row: string) => row.split("|");
   return {
     id: c.id,
@@ -35,7 +35,7 @@ function topic(c: Compact): BaseTopic {
   };
 }
 
-const chat = (title: string, explanation: string, rows: string[]): Snippet => ({
+export const chat = (title: string, explanation: string, rows: string[]): Snippet => ({
   title,
   explanation,
   lines: rows.map((r) => {
@@ -255,46 +255,41 @@ export const ADVANCED_TOPICS: BaseTopic[] = [
   }),
   topic({
     id: "mixed-cleft",
-    title: "Mixed Conditionals & Cleft Sentences",
-    summary: "Karma koşullar ve ayrık cümleler",
-    focus: "Mixed conditionals and cleft sentences with it is ... that and what ... is",
+    title: "Cleft Sentences",
+    summary: "Vurgulu ayrık cümleler",
+    focus: "Cleft sentences with it is ... that, what ... is and all I ... was",
     sections: [
-      [
-        "Mixed conditionals / Karma koşul",
-        "Past condition, present result: If I had slept, I would feel better now. → Geçmiş koşul, şimdiki sonuç.",
-        "Present condition, past result: If I were careful, I wouldn't have lost it. → Genel özellik, geçmiş sonuç.",
-      ],
       [
         "Cleft sentences / Ayrık cümle",
         "It was Ali who called. → Arayan Ali'ydi (özneyi vurgular).",
         "What I need is a break. → İhtiyacım olan şey bir mola.",
       ],
     ],
-    phrases: ["What I mean is...|Demek istediğim...", "It's the timing that matters|Önemli olan zamanlama", "If I hadn't..., I'd be...|...masaydım şimdi ...olurdum"],
+    phrases: ["What I mean is...|Demek istediğim...", "It's the timing that matters|Önemli olan zamanlama", "All I want is...|Tek istediğim..."],
     examples: [
-      "If I had accepted the job, I would live in London now.|İşi kabul etseydim şimdi Londra'da yaşardım.|karma",
       "It was the price that put me off.|Beni vazgeçiren fiyattı.|It ... that",
       "What we need is more time.|İhtiyacımız olan daha fazla zaman.|What ... is",
-      "If she were more patient, she wouldn't have quit.|Daha sabırlı olsaydı bırakmazdı.|karma",
+      "It was Ali who found the error.|Hatayı bulan Ali'ydi.|It ... who",
+      "All I did was ask.|Tek yaptığım sormaktı.|All ... was",
     ],
     mistakes: [
       "What I need it is a rest.|What I need is a rest.|Fazladan it kullanılmaz.",
-      "If I had studied law, I will be a lawyer now.|If I had studied law, I would be a lawyer now.|Sonuç would ile kurulur.",
       "It was Ali which called.|It was Ali who called.|Kişi için who.",
+      "That I like is the silence.|What I like is the silence.|Başta What gerekir.",
     ],
-    snippet: chat("Kariyer muhasebesi", "Karma koşul geçmiş seçimi bugüne bağlar; cleft yapı vurguyu seçer.", [
-      "A|Do you regret leaving the company?|Şirketten ayrıldığına pişman mısın?",
-      "B|If I had stayed, I would be a manager now.|Kalsaydım şimdi yönetici olurdum.",
-      "A|So why did you go?|Peki neden gittin?",
+    snippet: chat("Neyi vurguluyorsun?", "Cleft yapı cümlede hangi parçanın önemli olduğunu seçer.", [
+      "A|Why did you leave the company?|Şirketten neden ayrıldın?",
       "B|What I wanted was more freedom.|İstediğim daha fazla özgürlüktü.",
+      "A|So it wasn't the salary that bothered you?|Yani seni rahatsız eden maaş değil miydi?",
+      "B|No, it was the long hours that wore me down.|Hayır, beni yıpratan uzun saatlerdi.",
     ]),
     questions: [
-      fill("If I had saved money, I ___ (be) rich now.", "would be", "Şimdiki sonuç."),
       pick("It was my sister ___ found it.", ["who", "which", "what"], "who", "Kişi: who."),
       fix("What I like it is the silence.", "What I like is the silence", "it fazladan."),
       fill("___ I need is a coffee.", "What", "What ... is."),
-      pick("If he were organised, he ___ the keys yesterday.", ["wouldn't have lost", "won't lose", "didn't lose"], "wouldn't have lost", "Geçmiş sonuç."),
       fill("It is practice ___ makes the difference.", "that", undefined, ["which"]),
+      pick("All I did ___ ask a question.", ["was", "were", "did"], "was", "All ... was."),
+      fill("It was in Rome ___ we met.", "that"),
     ],
   }),
 ];
@@ -387,20 +382,20 @@ export const ADVANCED_SENTENCES: Record<string, string[]> = {
     "Only by practising|can you improve|your accent||||Aksanını ancak pratik yaparak geliştirebilirsin.",
   ],
   "mixed-cleft": [
-    "I|would be|a doctor|||now if I had studied|çalışsaydım şimdi doktor olurdum.",
-    "She|would live|||in Paris|now if she had accepted|kabul etseydi şimdi Paris'te yaşardı.",
     "What I need|is|a short break|||today|Bugün ihtiyacım olan kısa bir mola.",
     "It|was Ali who called|||at midnight||Gece yarısı arayan Ali'ydi.",
     "What we want|is|more freedom||at work||İşte istediğimiz daha fazla özgürlük.",
-    "He|would feel|better||||now if he had slept|uyusaydı şimdi daha iyi hissederdi.",
     "It|is practice that makes|the difference||||Farkı yaratan pratiktir.",
     "What surprised me|was|the price|||yesterday|Dün beni şaşırtan fiyattı.",
-    "They|would have known|the answer|||if they were more careful|daha dikkatli olsalar cevabı bilirlerdi.",
     "All I did|was|ask a question|politely|||Tek yaptığım kibarca bir soru sormaktı.",
     "It|was in Rome that we met||||in 2019|2019'da Roma'da tanıştık.",
-    "We|wouldn't be|tired|||today if we had rested|dinlenseydik bugün yorgun olmazdık.",
     "The thing I miss|is|the sea|||every winter|Her kış özlediğim şey deniz.",
     "What he does|is|design websites|||for a living|Geçimini web sitesi tasarlayarak sağlıyor.",
-    "I|would have joined|you|gladly||if I weren't so busy|bu kadar meşgul olmasam size seve seve katılırdım.",
+    "It|was the noise that woke|me|||last night|Dün gece beni uyandıran gürültüydü.",
+    "All we need|is|a quiet room|||for an hour|Tek ihtiyacımız bir saatliğine sessiz bir oda.",
+    "What she said|was|completely true||||Söylediği tamamen doğruydu.",
+    "It|is the manager who decides|||||Kararı veren müdürdür.",
+    "What I enjoy|is|cooking for friends||||Keyif aldığım şey arkadaşlara yemek yapmak.",
+    "The reason I came|is|to thank you||||Gelme sebebim sana teşekkür etmek.",
   ],
 };

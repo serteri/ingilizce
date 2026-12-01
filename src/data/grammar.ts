@@ -1,4 +1,6 @@
 import { ADVANCED_TOPICS } from "./grammarAdvanced";
+import { MORE_TOPICS } from "./grammarMore";
+import { UPPER_TOPICS } from "./grammarUpper";
 import { LEVELS, type Level } from "./levels";
 import { fill, fix, pick } from "./questions";
 import type { Question } from "./questions";
@@ -840,24 +842,42 @@ const BASE_TOPICS: BaseTopic[] = [
 const PLAN: [id: string, level: Level, keywords: string[]][] = [
   ["sentence-structure", "A1", ["word order"]],
   ["be-have-do", "A1", ["there is", "have got"]],
+  ["articles-plurals", "A1", ["a/an", "plural"]],
   ["present-simple", "A1", ["present simple", "simple present"]],
+  ["can-imperatives", "A1", ["imperative", "can and could"]],
   ["present-continuous", "A1", ["present continuous", "present progressive"]],
   ["past-simple", "A2", ["past simple", "simple past"]],
-  ["past-continuous", "A2", ["past continuous", "past progressive"]],
-  ["future-going-to-will", "A2", ["going to", "future"]],
+  ["quantifiers", "A2", ["uncountable", "some and any"]],
+  ["prepositions-time-place", "A2", ["preposition"]],
   ["comparatives", "A2", ["comparative", "superlative"]],
+  ["future-going-to-will", "A2", ["going to", "future"]],
+  ["past-continuous", "A2", ["past continuous", "past progressive"]],
   ["present-perfect", "B1", ["present perfect"]],
-  ["perfect-continuous-modals-if", "B1", ["perfect continuous", "perfect progressive"]],
+  ["present-perfect-continuous", "B1", ["perfect continuous", "perfect progressive"]],
+  ["modals-obligation", "B1", ["have to", "must"]],
+  ["first-conditional", "B1", ["first conditional", "if we"]],
+  ["relative-clauses", "B1", ["relative clause", "relative pronoun"]],
   ["passive-voice", "B1", ["passive"]],
+  ["reported-speech", "B1", ["reported speech", "indirect speech"]],
+  ["past-perfect", "B2", ["past perfect"]],
   ["conditionals", "B2", ["conditional"]],
-  ["reported-speech", "B2", ["reported speech", "indirect speech"]],
+  ["wish-if-only", "B2", ["if only", "i wish"]],
+  ["modals-deduction", "B2", ["must have", "deduction"]],
+  ["gerund-infinitive", "B2", ["gerund", "infinitive"]],
+  ["passive-advanced", "B2", ["causative", "something done"]],
+  ["mixed-conditionals", "C1", ["mixed conditional"]],
   ["inversion", "C1", ["inversion"]],
-  ["mixed-cleft", "C1", ["cleft", "mixed conditional"]],
+  ["mixed-cleft", "C1", ["cleft"]],
+  ["participle-clauses", "C1", ["participle clause", "participle"]],
+  ["subjunctive-formal", "C1", ["subjunctive"]],
+  ["hedging", "C1", ["tend to", "hedg"]],
 ];
 
 export const TOPICS: GrammarTopic[] = LEVELS.flatMap((lv) =>
   PLAN.filter((row) => row[1] === lv).map(([id, level, keywords]) => {
-    const t = [...BASE_TOPICS, ...ADVANCED_TOPICS].find((x) => x.id === id)!;
+    const t = [...BASE_TOPICS, ...ADVANCED_TOPICS, ...MORE_TOPICS, ...UPPER_TOPICS].find(
+      (x) => x.id === id,
+    )!;
     // Old numeric prefixes would not match the order inside a level.
     return { ...t, title: t.title.replace(/^\d+\.\s*/, ""), level, keywords };
   }),

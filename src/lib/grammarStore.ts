@@ -6,6 +6,8 @@ import type { Question, Snippet } from "@/data/grammar";
 const KEY = "grammar-state-v1";
 
 type Stored = {
+  /** 2 once old combined topics have been split. */
+  version: 2;
   completed: string[];
   /** Manually requested extra question batches per topic. */
   manual: Record<string, number>;
@@ -44,8 +46,25 @@ function obj<T>(v: unknown): Record<string, T[]> {
     : {};
 }
 
+// Finishing a former combined topic also finishes the topics split out of it.
+const SPLIT: Record<string, string[]> = {
+  "perfect-continuous-modals-if": [
+    "present-perfect-continuous",
+    "modals-obligation",
+    "first-conditional",
+  ],
+  "mixed-cleft": ["mixed-conditionals"],
+};
+
+/** The marker stops the old mixed topic from being expanded a second time. */
+function migrate(ids: string[], version: unknown) {
+  if (version === 2) return ids;
+  return [...new Set(ids.flatMap((id) => [id, ...(SPLIT[id] ?? [])]))];
+}
+
 function fresh(): Stored {
   return {
+    version: 2,
     completed: [],
     manual: {},
     autoDays: 0,
@@ -70,7 +89,10 @@ function readStored(): Stored {
             ? p.startDate
             : today;
       return {
-        completed: Array.isArray(p.completed) ? p.completed.map(String) : [],
+        version: 2,
+        completed: Array.isArray(p.completed)
+          ? migrate(p.completed.map(String), p.version)
+          : [],
         manual:
           p.manual && typeof p.manual === "object"
             ? (p.manual as Record<string, number>)
@@ -158,6 +180,7 @@ export function useGrammarState(): GrammarState & { ready: boolean } {
   return useMemo(() => {
     if (!snap) {
       return {
+        version: 2 as const,
         completed: [],
         manual: {},
         autoDays: 0,

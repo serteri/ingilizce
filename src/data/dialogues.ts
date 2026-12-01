@@ -136,7 +136,7 @@ export const DIALOGUES: Record<string, Snippet[]> = {
       "B|No, she hasn't checked her email today.|Hayır, bugün e-postasına bakmadı.",
     ]),
   ],
-  "perfect-continuous-modals-if": [
+  "present-perfect-continuous": [
     talk("Uzun bekleyiş", "have been + -ing süreyi anlatır; if bölümünde will kullanılmaz.", [
       "A|How long have you been waiting?|Ne zamandır bekliyorsun?",
       "B|I have been waiting for half an hour.|Yarım saattir bekliyorum.",

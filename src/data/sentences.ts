@@ -1,5 +1,6 @@
 /** SVOMPT sentences for the "build it yourself" stage. */
 import { ADVANCED_SENTENCES } from "./grammarAdvanced";
+import { MORE_RULES, MORE_SENTENCES } from "./sentencesMore";
 
 export const ROLES = ["s", "v", "o", "m", "p", "t"] as const;
 export type Role = (typeof ROLES)[number];
@@ -242,14 +243,15 @@ const CORE: Record<string, string[]> = {
   ],
 };
 
-Object.assign(CORE, ADVANCED_SENTENCES);
+Object.assign(CORE, ADVANCED_SENTENCES, MORE_SENTENCES);
+Object.assign(RULES, MORE_RULES);
 Object.assign(RULES, {
   comparatives: { en: "Use -er/more + than to compare and the -est/most for the top one.", tr: "Karşılaştırmada -er/more + than, en üstünlükte the -est/most kullanılır." },
   "passive-voice": { en: "Passive = be + past participle; the tense is shown by be.", tr: "Edilgen: be + üçüncü hal; zamanı be gösterir." },
   conditionals: { en: "if + past, would; if + past perfect, would have + past participle.", tr: "if + past, would; if + past perfect, would have + V3." },
   "reported-speech": { en: "Shift tenses back and keep statement word order.", tr: "Zamanı bir geri kaydır ve düz cümle sırasını koru." },
   inversion: { en: "A negative opener is followed by auxiliary + subject.", tr: "Olumsuz başlangıçtan sonra yardımcı fiil + özne gelir." },
-  "mixed-cleft": { en: "Mixed conditionals link different times; cleft sentences spotlight one part.", tr: "Karma koşul farklı zamanları bağlar; ayrık cümle bir öğeyi vurgular." },
+  "mixed-cleft": { en: "Cleft sentences put the spotlight on one part of the message.", tr: "Ayrık cümle iletinin bir parçasını öne çıkarır." },
 });
 
 /** Turkish form of each subject; "" when Turkish drops it. */
