@@ -9,6 +9,7 @@ export const PROGRESS_KEYS = [
   "vocab-state-v1",
   "sentence-pool-v1",
   "dialogue-pool-v1",
+  "path-state-v1",
 ];
 
 /**

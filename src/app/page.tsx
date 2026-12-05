@@ -5,6 +5,7 @@ import StatBadge from "@/components/anim/StatBadge";
 import GrammarSection from "@/components/GrammarSection";
 import HomeScreen from "@/components/HomeScreen";
 import LevelExam from "@/components/LevelExam";
+import LearningPathSection from "@/components/LearningPathSection";
 import LevelGate from "@/components/LevelGate";
 import LibrarySection from "@/components/LibrarySection";
 import ResetDialog from "@/components/ResetDialog";
@@ -22,6 +23,7 @@ import { useStagedValue } from "@/lib/motion";
 import { useVocabState } from "@/lib/vocabStore";
 
 type Section =
+  | "path"
   | "grammar"
   | "vocab"
   | "adjectives"
@@ -32,6 +34,7 @@ type Section =
   | "voice";
 
 const SECTIONS: { id: Section; label: string }[] = [
+  { id: "path", label: "Öğrenme Yolu" },
   { id: "grammar", label: "Gramer" },
   { id: "vocab", label: "Kelimeler" },
   { id: "adjectives", label: "Sıfatlar" },
@@ -271,6 +274,12 @@ export default function Home() {
                 <LibrarySection id={l.id} level={level} />
               </div>
             ))}
+            {/* Mounted only while open so lesson audio stops on leaving. */}
+            {shown === "path" && (
+              <div className={stage("path")}>
+                <LearningPathSection level={level} />
+              </div>
+            )}
             {/* Mounted only while open so playback stops on leaving. */}
             {shown === "scenes" && (
               <div className={stage("scenes")}>
