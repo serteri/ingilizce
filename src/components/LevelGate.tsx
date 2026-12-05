@@ -1,70 +1,122 @@
 "use client";
 
 import { useState } from "react";
+import { LEVEL_INFO, LEVELS } from "@/data/levels";
+import { CATEGORY_LABEL, PLACEMENT_QUESTIONS, type PlacementQuestion } from "@/data/placementQuestions";
 import {
-  LEVEL_INFO,
-  LEVELS,
-  PASS,
-  PLACEMENT,
+  categoryScores,
+  isFinished,
+  levelBelow,
+  MIN_QUESTIONS,
+  nextQuestion,
   placementLevel,
-  placementScores,
-} from "@/data/levels";
+  type Answered,
+} from "@/lib/placementEngine";
 import { setLevel } from "@/lib/levelStore";
 
 const card = "anim-scene mx-auto max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
+const byId = new Map(PLACEMENT_QUESTIONS.map((q) => [q.id, q]));
 
-/** First visit: pick a level directly or find it with a short test. */
+/** First visit: pick a level directly or find it with the adaptive test. */
 export default function LevelGate() {
   const [testing, setTesting] = useState(false);
-  const [answers, setAnswers] = useState<string[]>([]);
-  const at = answers.length;
+  const [history, setHistory] = useState<Answered[]>([]);
+  const [current, setCurrent] = useState<PlacementQuestion | null>(null);
+
+  function begin() {
+    setHistory([]);
+    setCurrent(nextQuestion([]));
+    setTesting(true);
+  }
 
   function leave() {
     setTesting(false);
-    setAnswers([]);
+    setHistory([]);
+    setCurrent(null);
   }
 
-  // The length check makes a double click count only once.
-  function answer(value: string) {
-    setAnswers((a) => (a.length === at ? [...a, value] : a));
+  function answer(choice: number) {
+    if (!current) return;
+    // A double click on the same question counts only once.
+    if (history.some((h) => h.id === current.id)) return;
+    const all: Answered[] = [
+      ...history,
+      {
+        id: current.id,
+        level: current.level,
+        category: current.category,
+        choice,
+        correct: choice === current.answerIndex,
+      },
+    ];
+    setHistory(all);
+    setCurrent(isFinished(all) ? null : nextQuestion(all));
   }
 
-  if (testing && at === PLACEMENT.length) {
-    const result = placementLevel(answers);
-    const scores = placementScores(answers);
-    const correct = scores.reduce((n, b) => n + b.correct, 0);
+  if (testing && !current) {
+    const result = placementLevel(history);
+    const lower = levelBelow(result);
+    const scores = categoryScores(history);
+    const wrong = history.filter((h) => !h.correct);
+    const correct = history.length - wrong.length;
     return (
       <div className={card}>
-        <h2 className="text-xl font-semibold">Önerilen seviyen: {result}</h2>
+        <h2 className="text-xl font-semibold">Seviyen: {result}</h2>
         <p className="text-sm text-slate-600">
-          {PLACEMENT.length} soruda {correct} doğru · {LEVEL_INFO[result].name}.{" "}
-          {LEVEL_INFO[result].tr}.
+          {history.length} soruda {correct} doğru · {LEVEL_INFO[result].name}. {LEVEL_INFO[result].tr}.
         </p>
         <ul className="space-y-1.5">
-          {scores.map((b, i) => (
+          {scores.map((s, i) => (
             <li
-              key={b.level}
+              key={s.category}
               style={{ ["--i" as string]: i }}
               className="anim-item flex items-center gap-3 text-sm"
             >
-              <span className="w-7 font-semibold">{b.level}</span>
+              <span className="w-24 font-semibold">{CATEGORY_LABEL[s.category]}</span>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
                 <span
                   className={`block h-full rounded-full ${
-                    b.correct >= PASS ? "bg-emerald-500" : "bg-amber-400"
+                    (s.percent ?? 0) >= 70 ? "bg-emerald-500" : "bg-amber-400"
                   }`}
-                  style={{ width: `${(b.correct / b.total) * 100}%` }}
+                  style={{ width: `${s.percent ?? 0}%` }}
                 />
               </span>
-              <span className="w-10 text-right text-slate-600">
-                {b.correct}/{b.total}
+              <span className="w-24 text-right text-slate-600">
+                {s.percent === null ? "—" : `%${s.percent}`} ({s.correct}/{s.asked})
               </span>
             </li>
           ))}
         </ul>
+        {wrong.length > 0 && (
+          <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Hatalarımı İncele ({wrong.length})</summary>
+            <ul className="mt-3 space-y-3">
+              {wrong.map((w) => {
+                const q = byId.get(w.id);
+                if (!q) return null;
+                return (
+                  <li key={w.id} className="space-y-0.5">
+                    <p className="font-medium">
+                      <span className="mr-1 text-xs text-slate-500">
+                        {q.level} · {CATEGORY_LABEL[q.category]}
+                      </span>
+                      {q.prompt}
+                    </p>
+                    <p className="text-rose-700">
+                      Senin cevabın: {w.choice >= 0 ? q.options[w.choice] : "boş geçildi"}
+                    </p>
+                    <p className="text-emerald-700">Doğru cevap: {q.options[q.answerIndex]}</p>
+                    <p className="text-slate-600">{q.explanationTr}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        )}
         <p className="text-xs text-slate-500">
-          Öneri, A1’den başlayarak kesintisiz en az {PASS}/4 yaptığın son seviyedir. Kısa test
-          yaklaşık bir tahmindir; seviyeni sonradan üst çubuktan da değiştirebilirsin.
+          Test, seviyeni adım adım yükselterek ve düşürerek bulur; bir üst seviye için o seviyede en az
+          %70 başarı aranır. Bu yaklaşık bir tahmindir; seviyeni sonradan üst çubuktan da
+          değiştirebilirsin.
         </p>
         <button
           onClick={() => setLevel(result)}
@@ -72,72 +124,67 @@ export default function LevelGate() {
         >
           ✓ {result} ile başla
         </button>
-        <div>
-          <p className="mb-2 text-sm text-slate-600">Ya da farklı bir seviye seç:</p>
-          <div className="flex flex-wrap gap-2">
-            {LEVELS.filter((l) => l !== result).map((l) => (
-              <button
-                key={l}
-                onClick={() => setLevel(l)}
-                className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-blue-100"
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+        {lower && (
+          <button
+            onClick={() => setLevel(lower)}
+            className="w-full rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-blue-100"
+          >
+            Bir alt seviyeden başla: {lower}
+          </button>
+        )}
+        <div className="flex gap-4">
+          <button onClick={begin} className="text-sm text-slate-500 underline">
+            Testi yeniden çöz
+          </button>
+          <button onClick={leave} className="text-sm text-slate-500 underline">
+            Seviye seçim ekranına dön
+          </button>
         </div>
-        <button onClick={leave} className="text-sm text-slate-500 underline">
-          Seviye seçim ekranına dön
-        </button>
       </div>
     );
   }
 
-  if (testing) {
-    const q = PLACEMENT[at];
+  if (testing && current) {
+    const at = history.length;
     return (
-      <div key={at} className={card}>
+      <div key={current.id} className={card}>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-semibold uppercase text-slate-500">
-            Soru {at + 1} / {PLACEMENT.length} · {q.level} bandı
+            Soru {at + 1} / {MIN_QUESTIONS}+ ·{" "}
+            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-700">
+              {CATEGORY_LABEL[current.category]}
+            </span>
           </p>
           <button onClick={leave} className="text-xs text-slate-500 underline">
-            ✕ Testten çık
+            ✕ Testten Çık
           </button>
         </div>
-        <ol className="flex gap-1">
-          {LEVELS.map((l) => (
-            <li
-              key={l}
-              aria-current={l === q.level}
-              className={`flex-1 rounded-lg py-1 text-center text-xs font-bold ${
-                l === q.level ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {l}
-            </li>
-          ))}
-        </ol>
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-slate-200"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={MIN_QUESTIONS}
+          aria-valuenow={Math.min(at, MIN_QUESTIONS)}
+        >
           <div
             className="h-full rounded-full bg-blue-500"
-            style={{ width: `${(at / PLACEMENT.length) * 100}%` }}
+            style={{ width: `${Math.min(at / MIN_QUESTIONS, 1) * 100}%` }}
           />
         </div>
-        <p className="text-lg font-medium">{q.prompt}</p>
+        <p className="text-lg font-medium">{current.prompt}</p>
         <div className="grid gap-2">
-          {q.options.map((o, i) => (
+          {current.options.map((o, i) => (
             <button
               key={o}
               style={{ ["--i" as string]: i }}
-              onClick={() => answer(o)}
+              onClick={() => answer(i)}
               className="anim-item rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-left hover:border-blue-500 hover:bg-blue-50"
             >
               {o}
             </button>
           ))}
         </div>
-        <button onClick={() => answer("")} className="text-sm text-slate-500 underline">
+        <button onClick={() => answer(-1)} className="text-sm text-slate-500 underline">
           Bilmiyorum, geç
         </button>
       </div>
@@ -169,10 +216,10 @@ export default function LevelGate() {
         ))}
       </div>
       <button
-        onClick={() => setTesting(true)}
+        onClick={begin}
         className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500"
       >
-        🎯 Emin değilim: {PLACEMENT.length} soruluk seviye testini çöz
+        🎯 Emin değilim: {MIN_QUESTIONS}+ soruluk adaptif seviye testini çöz
       </button>
     </div>
   );
