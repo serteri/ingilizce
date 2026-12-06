@@ -6,6 +6,8 @@ import { LEVELS, type Level } from "@/data/levels";
 import { isCorrect } from "@/lib/answers";
 import { useGrammarState } from "@/lib/grammarStore";
 import { EXAM_COOLDOWN_MS, examActions } from "@/lib/levelStore";
+import { A1_UNITS } from "@/data/a1GrammarUnits";
+import { unitDone, usePathState } from "@/lib/pathStore";
 
 const SIZE = 12;
 const PASS_MARK = 10;
@@ -39,8 +41,14 @@ export default function LevelExam({
 }) {
   const g = useGrammarState();
   const next = LEVELS[LEVELS.indexOf(max) + 1];
-  const topics = TOPICS.filter((t) => t.level === max);
-  const missing = topics.filter((t) => !g.completed.includes(t.id));
+  const path = usePathState();
+  // The Grammar tab is gone: A1 is unlocked through the Learning Path units.
+  // Levels without a path yet only need the exam itself.
+  const topics =
+    max === "A1"
+      ? A1_UNITS.map((u) => ({ id: u.id, title: `Unit ${u.no}: ${u.title}`, done: unitDone(path, u.id) }))
+      : [];
+  const missing = topics.filter((t) => !t.done);
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [answers, setAnswers] = useState<string[]>([]);
   const [text, setText] = useState("");
@@ -99,7 +107,7 @@ export default function LevelExam({
       ) : !questions ? (
         <>
           <p className="text-sm text-slate-600">
-            1. adım: {max} gramer konularının tamamını bitir ({topics.length - missing.length}/
+            1. adım: {max} Öğrenme Yolu ünitelerinin tamamını bitir ({topics.length - missing.length}/
             {topics.length}). 2. adım: {SIZE} soruluk sınavda en az {PASS_MARK} doğru yap. Başarısız
             ya da yarıda bırakılan denemeden sonra 10 dakika beklenir.
           </p>
@@ -110,7 +118,7 @@ export default function LevelExam({
               ))}
             </ul>
           )}
-          <button onClick={start} disabled={missing.length > 0 || !g.ready} className={primary}>
+          <button onClick={start} disabled={missing.length > 0 || !g.ready || !path.ready} className={primary}>
             Seviye sınavını başlat
           </button>
           {waitText && <p className="text-sm text-amber-700">{waitText}</p>}

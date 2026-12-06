@@ -245,3 +245,67 @@ button:not(:disabled):active { transform: scale(0.95); }
   .fx-check path { stroke-dashoffset: 0; }
   button:not(:disabled):active { transform: none; }
 }
+
+/* ───────── Learning path: mascot, 3D buttons, lesson effects ───────── */
+.mascot-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.mascot-wing { transform-box: fill-box; transform-origin: 50% 10%; }
+.mascot-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: mBlink 4.5s infinite; }
+.mascot[data-state="idle"] .mascot-body { animation: mBob 2.8s ease-in-out infinite; }
+.mascot[data-state="teaching"] .mascot-body { animation: mSway 1.8s ease-in-out infinite; }
+.mascot[data-state="teaching"] .mascot-wing { animation: mWave 0.7s ease-in-out infinite; }
+.mascot[data-state="happy"] .mascot-body { animation: mJump 0.7s ease-out; }
+.mascot[data-state="oops"] .mascot-body { animation: mShake 0.55s ease-in-out; }
+.mascot[data-state="celebrating"] .mascot-body { animation: mJump 0.8s ease-in-out infinite; }
+.mascot[data-state="celebrating"] .mascot-wing { animation: mWave 0.35s ease-in-out infinite; }
+.mascot-stars text { animation: mTwinkle 1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes mBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes mSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes mWave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-28deg); } }
+@keyframes mJump {
+  0% { transform: translateY(0) scale(1.05, 0.9); }
+  40% { transform: translateY(-18px) scale(0.95, 1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes mShake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes mBlink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes mTwinkle { from { transform: scale(0.7) rotate(-10deg); opacity: 0.6; } to { transform: scale(1.2) rotate(10deg); opacity: 1; } }
+
+@keyframes slotIn {
+  0% { transform: translateY(-46px) scale(0.5); opacity: 0; }
+  70% { transform: translateY(4px) scale(1.06); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.anim-slot { animation: slotIn 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; animation-delay: calc(var(--d, 0) * 0.45s); }
+@keyframes rowIn { from { transform: translateX(-24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.anim-row { animation: rowIn 0.45s ease-out backwards; animation-delay: calc(var(--d, 0) * 0.28s); }
+@keyframes barGrow { from { width: 0; } }
+.anim-bar { animation: barGrow 0.9s ease-out backwards; animation-delay: calc(var(--d, 0) * 0.28s + 0.2s); }
+@keyframes chipIn { from { transform: translateY(46px) scale(0.7); opacity: 0.2; } to { transform: translateY(0) scale(1); opacity: 1; } }
+.anim-chip { animation: chipIn 0.32s cubic-bezier(0.34, 1.4, 0.64, 1); }
+@keyframes drawerUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.anim-drawer { animation: drawerUp 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.bar-shine { position: relative; overflow: hidden; background: linear-gradient(180deg, #7be028, #58cc02); }
+.bar-shine::after {
+  content: ""; position: absolute; top: 3px; left: 8px; right: 8px; height: 4px;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.45);
+}
+.bar-shine::before {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: sweep 1.8s ease-in-out infinite;
+}
+.confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: confettiFall 2.6s ease-in forwards; }
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(380px) rotate(720deg); opacity: 0; }
+}
+@keyframes nodePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(88, 204, 2, 0.5); } 50% { box-shadow: 0 0 0 12px rgba(88, 204, 2, 0); } }
+.anim-node { animation: nodePulse 1.6s ease-in-out infinite; }
+@keyframes xpPop { 0% { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+.anim-xp { animation: xpPop 0.8s ease-out 0.3s backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-body, .mascot-wing, .mascot-eyes, .mascot-stars text, .anim-slot, .anim-row, .anim-bar,
+  .anim-chip, .anim-drawer, .confetti, .anim-node, .anim-xp, .bar-shine::before { animation: none !important; }
+  .confetti { display: none; }
+}
