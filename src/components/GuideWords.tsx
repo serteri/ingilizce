@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Level } from "@/data/levels";
+import { levelWords } from "@/data/vocabulary";
 import { speakLines } from "@/lib/speech";
 import { useVocabState, vocabActions } from "@/lib/vocabStore";
 
@@ -31,22 +32,26 @@ export default function GuideWords({ level }: { level: Level }) {
     };
   }, [level]);
 
+  // No readable source list (e.g. production without the PDFs): show the built-in words.
+  const builtIn = words?.length === 0;
+  const list: GuideWord[] | null = builtIn
+    ? levelWords(level).map((w) => ({ word: w.word, pos: "", source: "built-in" }))
+    : words;
+
   return (
     <section className="space-y-2 border-t border-slate-200 pt-4">
       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-        Kaynak listem · {level} {words ? `(${words.length} kelime)` : ""}
+        {builtIn ? "Yerleşik liste" : "Kaynak listem"} · {level} {list ? `(${list.length} kelime)` : ""}
       </h3>
       <p className="text-xs text-slate-500">
-        guide/words klasöründen okunur. Bu listelerde Türkçe anlam ve IPA yoktur; dinlemek için
-        kelimeye, öğrendiğini işaretlemek için kutuya tıkla.
+        {builtIn
+          ? "guide/words listesi bulunamadı, bu yüzden uygulamanın kendi kelimeleri gösteriliyor. Kendi listen için yerelde `npm run guide:index` çalıştırıp çıkan src/data/guideIndex.json dosyasını commit'le."
+          : "guide/words listesinden okunur. Bu listelerde Türkçe anlam ve IPA yoktur; dinlemek için kelimeye, öğrendiğini işaretlemek için kutuya tıkla."}
       </p>
       {message && <p className="text-xs text-amber-700">{message}</p>}
       {!words && <p className="text-sm text-slate-500">Yükleniyor...</p>}
-      {words?.length === 0 && !message && (
-        <p className="text-sm text-slate-500">Bu seviye için kaynak listede kelime bulunamadı.</p>
-      )}
       <ul className="flex flex-wrap gap-2">
-        {words?.slice(0, shown).map((w) => {
+        {list?.slice(0, shown).map((w) => {
           const done = vocab.learned.includes(w.word);
           return (
             <li
@@ -70,12 +75,12 @@ export default function GuideWords({ level }: { level: Level }) {
           );
         })}
       </ul>
-      {words && words.length > shown && (
+      {list && list.length > shown && (
         <button
           onClick={() => setShown(shown + STEP)}
           className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-200"
         >
-          Daha fazla göster ({words.length - shown})
+          Daha fazla göster ({list.length - shown})
         </button>
       )}
     </section>

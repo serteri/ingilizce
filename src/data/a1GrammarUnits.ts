@@ -22,6 +22,14 @@ export type Visual =
       tr: string;
     }
   | {
+      kind: "transform";
+      title: string;
+      /** Each pair turns the first sentence into the second, block by block. */
+      pairs: { from: string; to: string; note: string }[];
+      tip: string;
+      tr: string;
+    }
+  | {
       kind: "compare";
       title: string;
       leftTitle: string;
@@ -64,7 +72,28 @@ export type A1Question =
       answer: string;
       why: string;
       whyTr: string;
+    }
+  | {
+      /** dialogue_reply: pick the natural answer to the last line. */
+      kind: "reply";
+      prompt: string;
+      context: ReplyLine[];
+      options: string[];
+      answer: string;
+      why: string;
+      whyTr: string;
+    }
+  | {
+      /** spot_fix: the sentence has a mistake; rebuild it correctly. */
+      kind: "spot";
+      prompt: string;
+      wrong: string;
+      answer: string;
+      why: string;
+      whyTr: string;
     };
+
+export type ReplyLine = { who: "A" | "B"; text: string };
 
 export type A1Example = { en: string; tr: string };
 export type A1Mistake = { wrong: string; right: string; why: string; whyTr: string };
@@ -77,13 +106,17 @@ export type A1Unit = {
   subtitle: string;
   /** Node 1 plays visuals[0]; node 2 plays the rest. */
   visuals: Visual[];
+  /** Blocks that turn one sentence into another (statement → question, + not …). */
+  transform: Visual;
+  /** Two natural mini-dialogues: choose the right reply. */
+  replies: A1Question[];
   /** 6 items: 0-2 for node 1, 3-5 for node 2. */
   vocab: VocabItem[];
   examples: A1Example[];
   mistakes: A1Mistake[];
   /**
-   * 14 questions: [0-4] node 1, [5-9] node 2, [10-13] reserved for the
-   * mastery check (plus 2 drawn from the rest).
+   * 14 questions. Lessons mix these with the replies and with spot-the-mistake
+   * questions made from `mistakes`; see LessonRunner for the exact flow.
    */
   questions: A1Question[];
 };
@@ -117,6 +150,26 @@ const ls = (say: string, wrong: string[], why: string, whyTr: string): A1Questio
   options.splice((n++ * 3 + 2) % 4, 0, say);
   return { kind: "listen", prompt: "Listen and choose", say, options, answer: say, why, whyTr };
 };
+const rp = (context: string[], wrong: string[], answer: string, why: string, whyTr: string): A1Question => {
+  const options = [...wrong];
+  options.splice((n++ * 3 + 1) % 4, 0, answer);
+  return {
+    kind: "reply",
+    prompt: "Choose the best reply",
+    context: context.map((c) => ({ who: c.startsWith("A|") ? "A" : "B", text: c.slice(2) })),
+    options,
+    answer,
+    why,
+    whyTr,
+  };
+};
+const tf = (title: string, pairs: [string, string, string][], tip: string, tr: string): Visual => ({
+  kind: "transform",
+  title,
+  pairs: pairs.map(([from, to, note]) => ({ from, to, note })),
+  tip,
+  tr,
+});
 const v = (
   icon: string,
   word: string,
@@ -125,7 +178,7 @@ const v = (
   examples: string[],
 ): VocabItem => ({ icon, word, kind, tr, examples });
 
-export const A1_UNITS: A1Unit[] = [
+const BASE: Omit<A1Unit, "transform" | "replies">[] = [
   {
     id: "a1-word-order",
     no: 1,
@@ -865,3 +918,128 @@ export const A1_UNITS: A1Unit[] = [
     ],
   },
 ];
+
+const EXTRAS: Record<string, Pick<A1Unit, "transform" | "replies">> = {
+  "a1-word-order": {
+    transform: tf(
+      "Move the time block",
+      [
+        ["I drink coffee every morning.", "Every morning I drink coffee.", "Time can jump to the front."],
+        ["She reads a book every night.", "Every night she reads a book.", "The rest keeps its order."],
+      ],
+      "Time can start the sentence. The other blocks keep their order.",
+      "Zaman ifadesi başa da gelebilir; diğer sıra değişmez.",
+    ),
+    replies: [
+      rp(["A|What do you drink every morning?"], ["I am at home now.", "Yes, she does.", "It's on the table."], "I drink coffee every morning.", "Answer the question with the drink.", "Soru ne içtiğini soruyor."),
+      rp(["A|Where do you play football?"], ["At seven o'clock.", "Yes, I am.", "He plays tennis."], "We play football in the park.", "Where? → a place.", "Where = yer sorar."),
+    ],
+  },
+  "a1-be": {
+    transform: tf(
+      "Make it a question, make it negative",
+      [
+        ["You are tired.", "Are you tired?", "BE jumps to the front."],
+        ["I am tired.", "I am not tired.", "Add not after BE."],
+      ],
+      "Question: BE first. Negative: BE + not.",
+      "Soru: be başa gelir. Olumsuz: be + not.",
+    ),
+    replies: [
+      rp(["A|Are you tired?"], ["Yes, I do.", "He is a teacher.", "It's seven o'clock."], "No, I'm not. I'm fine.", "Answer a BE question with BE.", "Be sorusuna be ile cevap verilir."),
+      rp(["A|Is your sister at home?"], ["Yes, she does.", "No, I am not.", "She has a car."], "Yes, she is. She's in the kitchen.", "Is she…? → Yes, she is.", "Is sorusu is ile cevaplanır."),
+    ],
+  },
+  "a1-have-there": {
+    transform: tf(
+      "One cat, two cats",
+      [
+        ["There is a cat.", "There are two cats.", "Many things: is → are."],
+        ["There is a bank near here.", "Is there a bank near here?", "Question: is goes first."],
+      ],
+      "One thing → is. Many things → are. Question: is / are first.",
+      "Tek: is, çoğul: are. Soruda is/are başa gelir.",
+    ),
+    replies: [
+      rp(["A|Do you have a pen?"], ["Yes, I am.", "There is a pen.", "No, there isn't."], "Yes, I do. Here you are.", "Do you have…? → Yes, I do.", "Do ile sorulan soruya do ile cevap."),
+      rp(["A|Is there a bank near here?"], ["Yes, it has.", "No, I don't.", "I have a bank."], "Yes, there is. It's next to the café.", "Is there…? → Yes, there is.", "Is there sorusu there is ile cevaplanır."),
+    ],
+  },
+  "a1-present-simple": {
+    transform: tf(
+      "Statement → question → negative",
+      [
+        ["You drink coffee.", "Do you drink coffee?", "Add Do. The verb stays the same."],
+        ["She works here.", "She doesn't work here.", "doesn't + simple verb. The -s goes away."],
+      ],
+      "Do / does + simple verb. After doesn't, no -s.",
+      "Do/does + yalın fiil. Doesn't'ten sonra -s yok.",
+    ),
+    replies: [
+      rp(["A|Do you work on Sundays?"], ["No, I'm not.", "Yes, he does.", "I am working now."], "No, I don't. I stay at home.", "Do you…? → No, I don't.", "Do sorusu do ile cevaplanır."),
+      rp(["A|What time does the shop open?"], ["Yes, it does.", "It's open now.", "At home."], "It opens at nine.", "What time? → a time.", "What time = saat."),
+    ],
+  },
+  "a1-present-continuous": {
+    transform: tf(
+      "Every day → right now",
+      [
+        ["I drink tea every day.", "I am drinking tea now.", "Add am + -ing. Say now."],
+        ["She cooks dinner.", "She is cooking dinner now.", "is + cooking."],
+      ],
+      "Right now: am / is / are + verb-ing.",
+      "Şu an: am/is/are + fiil-ing.",
+    ),
+    replies: [
+      rp(["A|What are you doing?"], ["I cook dinner at six.", "Yes, I am.", "I'm a cook."], "I'm cooking dinner.", "What are you doing? → I'm + -ing.", "Şu an ne yaptığını söyle: I'm + -ing."),
+      rp(["A|Is it raining?"], ["Yes, it does.", "It rains a lot.", "No, I'm not."], "Yes, it is. Take an umbrella.", "Is it…? → Yes, it is.", "Is sorusu is ile cevaplanır."),
+    ],
+  },
+  "a1-questions-possessives": {
+    transform: tf(
+      "Turn a statement into a Wh- question",
+      [
+        ["You live in Izmir.", "Where do you live?", "Where + do + you + verb."],
+        ["This is my bag.", "These are my bags.", "Many + near: this → these."],
+      ],
+      "Wh- word first, then BE or do / does.",
+      "Önce soru kelimesi, sonra be veya do/does.",
+    ),
+    replies: [
+      rp(["A|Whose bag is this?"], ["Yes, it is.", "It's twelve.", "I'm Ali."], "It's my bag. Thanks!", "Whose? → it's my / your / his…", "Whose = kimin."),
+      rp(["A|How old is your brother?"], ["He has ten.", "I'm twenty.", "He is in the kitchen."], "He's ten years old.", "How old? → a number + years old.", "How old = yaş."),
+    ],
+  },
+  "a1-can-imperatives": {
+    transform: tf(
+      "Turn a command into a polite question",
+      [
+        ["You open the window.", "Can you open the window, please?", "Can you … please? is polite."],
+        ["I swim.", "I can't swim.", "can't + simple verb."],
+      ],
+      "Can + simple verb. Add please to be polite.",
+      "Can + yalın fiil. Please kibarlık katar.",
+    ),
+    replies: [
+      rp(["A|Can you swim?"], ["Yes, I do.", "No, I'm not.", "Yes, I am."], "Yes, I can. I swim every week.", "Can you…? → Yes, I can.", "Can sorusu can ile cevaplanır."),
+      rp(["A|Can I sit here?"], ["No, I don't.", "I am sitting.", "It's a chair."], "Yes, of course. Sit down!", "Can I…? → Yes, of course.", "İzin sorusuna olumlu cevap."),
+    ],
+  },
+  "a1-prepositions-frequency": {
+    transform: tf(
+      "Add how often",
+      [
+        ["I drink tea.", "I always drink tea.", "Always goes before the verb."],
+        ["She is late.", "She is never late.", "After BE: is never."],
+      ],
+      "Before the verb. After BE.",
+      "Fiilden önce; be'den sonra.",
+    ),
+    replies: [
+      rp(["A|When does your class start?"], ["It starts in the table.", "I always start.", "At home."], "It starts on Monday at nine.", "When? → a day and a time.", "When = ne zaman."),
+      rp(["A|Do you often eat out?"], ["At noon.", "Yes, it is.", "She never eats out."], "No, I rarely eat out.", "Often? → always / rarely / never.", "Sıklık sorusuna sıklık zarfıyla cevap."),
+    ],
+  },
+};
+
+export const A1_UNITS: A1Unit[] = BASE.map((u) => ({ ...u, ...EXTRAS[u.id] }));

@@ -1,6 +1,7 @@
 /** Real-life conversation scenes for each level. */
 import type { Snippet } from "./grammar";
 import { LEVELS, type Level } from "./levels";
+import { A1_DIALOGUES } from "./a1Dialogues";
 import { templateScenes } from "./sceneTemplates";
 
 // Rows: speaker|English|Turkish
@@ -16,24 +17,7 @@ function scene(title: string, explanation: string, rows: string[]): Snippet {
 }
 
 const FEATURED: Record<Level, Snippet[]> = {
-  A1: [
-    scene("☕ Kafede sipariş", "Kibar sipariş için 'Can I have ...?' kullanılır.", [
-      "A|Hello! What would you like?|Merhaba! Ne istersiniz?",
-      "B|Can I have a coffee, please?|Bir kahve alabilir miyim?",
-      "A|Large or small?|Büyük mü küçük mü?",
-      "B|Small, please.|Küçük, lütfen.",
-      "A|That is three pounds.|Üç sterlin.",
-      "B|Here you are. Thank you.|Buyurun. Teşekkürler.",
-    ]),
-    scene("👋 Tanışma", "be fiiliyle kendini tanıt.", [
-      "A|Hi, I am Tom. What is your name?|Merhaba, ben Tom. Adın ne?",
-      "B|My name is Elif.|Adım Elif.",
-      "A|Where are you from?|Nerelisin?",
-      "B|I am from Turkey.|Türkiyeliyim.",
-      "A|Nice to meet you.|Tanıştığımıza memnun oldum.",
-      "B|Nice to meet you too.|Ben de memnun oldum.",
-    ]),
-  ],
+  A1: A1_DIALOGUES,
   A2: [
     scene("🚆 Bilet alma", "Zaman ve fiyat sormayı çalış.", [
       "A|Can I help you?|Yardımcı olabilir miyim?",

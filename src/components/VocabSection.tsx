@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from "react";
 import { SoundWave, Sparks } from "@/components/anim/Effects";
 import GuideWords from "@/components/GuideWords";
-import WordDialogues from "@/components/WordDialogues";
 import type { Difficulty } from "@/data/lessons";
 import type { Level } from "@/data/levels";
 import { levelWords } from "@/data/vocabulary";
@@ -65,10 +64,6 @@ export default function VocabSection({ level }: { level: Level }) {
   const words = all.slice(0, openCount(vocab, level));
   const locked = all.length - words.length;
   const learnedCount = words.filter((w) => vocab.learned.includes(w.word)).length;
-  // The set opened last.
-  const newest = words.slice(
-    Math.floor((words.length - 1) / DAILY_WORDS) * DAILY_WORDS,
-  );
   const [busy, setBusy] = useState(false);
 
   async function openMore() {
@@ -235,8 +230,6 @@ export default function VocabSection({ level }: { level: Level }) {
         {locked > 0 ? `🔒 ${locked} kelime daha kilitli. ` : "Hazır listenin tamamı açık. "}
         {vocab.paused ? "Günlük ilerleme duraklatıldı." : "Her gün 5 yeni kelime açılır."}
       </p>
-
-      <WordDialogues level={level} words={newest} />
 
       <GuideWords level={level} />
     </div>

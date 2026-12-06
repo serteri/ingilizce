@@ -5,22 +5,12 @@ import { Player } from "@/components/DialoguePlayer";
 import ReplyBuilder from "@/components/ReplyBuilder";
 import type { Level } from "@/data/levels";
 import { SCENES } from "@/data/scenes";
-import { dialogueActions, useDialogueState } from "@/lib/dialogueStore";
-import { sceneAt } from "@/lib/localDialogues";
 
 export default function SceneSection({ level }: { level: Level }) {
-  const pool = useDialogueState();
   const [selected, setSelected] = useState(0);
   const [mode, setMode] = useState<"watch" | "build">("watch");
-  // Generated scenes seen so far stay in the list, newest last.
-  const generated = Array.from({ length: pool.seen[level] ?? 0 }, (_, i) => sceneAt(level, i));
-  const list = [...SCENES[level], ...generated];
+  const list = SCENES[level];
   const dialogue = list[selected] ?? list[0];
-
-  function fresh() {
-    dialogueActions.next(level);
-    setSelected(list.length);
-  }
 
   const pill = (on: boolean) =>
     `rounded-full px-3 py-1 text-xs font-medium ${
@@ -58,12 +48,6 @@ export default function SceneSection({ level }: { level: Level }) {
           </button>
         ))}
       </div>
-      <button
-        onClick={fresh}
-        className="w-full rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-      >
-        ✨ Görmediğim Yeni Sahne
-      </button>
       {mode === "watch" ? (
         <Player key={dialogue.title + selected} dialogue={dialogue} />
       ) : (

@@ -15,6 +15,70 @@ const TONE: Record<Tone, string> = {
   cyan: "border-cyan-400 bg-cyan-100 text-cyan-900",
 };
 
+const norm = (w: string) => w.replace(/[.,?!]/g, "").toLowerCase();
+
+/** Blocks of one sentence turn into the next: kept, moved, new and removed words. */
+function Transform({ pair }: { pair: { from: string; to: string; note: string } }) {
+  const [done, setDone] = useState(false);
+  const from = pair.from.split(" ");
+  const to = pair.to.split(" ");
+  const fromN = from.map(norm);
+  const toN = to.map(norm);
+  const removed = from.filter((_, i) => !toN.includes(fromN[i]));
+  const block = "rounded-xl border-2 border-b-4 px-3 py-1.5 text-base font-extrabold";
+  return (
+    <div className="space-y-3">
+      <div key={String(done)} className="flex min-h-[3.5rem] flex-wrap items-center gap-2 rounded-2xl bg-slate-50 p-3">
+        {!done &&
+          from.map((w, i) => (
+            <span key={i} className={`${block} border-blue-400 bg-blue-100 text-blue-900`}>
+              {w}
+            </span>
+          ))}
+        {done && (
+          <>
+            {removed.map((w, i) => (
+              <span key={`r${i}`} className={`${block} anim-fadeout border-rose-400 bg-rose-100 text-rose-700 line-through`}>
+                {w}
+              </span>
+            ))}
+            {to.map((w, i) => {
+              const was = fromN.indexOf(toN[i]);
+              const kind = was < 0 ? "new" : was === i ? "same" : "moved";
+              return (
+                <span
+                  key={i}
+                  style={{ ["--d" as string]: i * 0.6 }}
+                  className={`${block} ${
+                    kind === "new"
+                      ? "anim-slot border-emerald-500 bg-emerald-100 text-emerald-900"
+                      : kind === "moved"
+                        ? "anim-hop border-amber-500 bg-amber-100 text-amber-900"
+                        : "border-blue-400 bg-blue-100 text-blue-900"
+                  }`}
+                >
+                  {w}
+                </span>
+              );
+            })}
+          </>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setDone(!done)}
+          className="rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-sm font-extrabold uppercase text-white active:translate-y-1 active:border-b-0"
+        >
+          {done ? "↺ Back" : "Transform ▶"}
+        </button>
+        <SpeakButton text={done ? pair.to : pair.from} label="Listen" />
+        {done && <span className="text-sm font-bold text-emerald-800">{pair.note}</span>}
+      </div>
+    </div>
+  );
+}
+
 function say(text: string) {
   speakLines([{ who: "A", text }], () => {});
 }
@@ -66,6 +130,23 @@ export default function VisualTeach({ visual }: { visual: Visual }) {
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {visual.kind === "transform" && (
+        <div className="space-y-3">
+          <div key={row}>
+            <Transform pair={visual.pairs[row]} />
+          </div>
+          {visual.pairs.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setRow((row + 1) % visual.pairs.length)}
+              className="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-700 hover:bg-slate-300"
+            >
+              Next example ▶ ({row + 1}/{visual.pairs.length})
+            </button>
+          )}
         </div>
       )}
 

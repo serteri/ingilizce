@@ -24,7 +24,6 @@ import { gameActions } from "@/lib/gameStore";
 import { grammarActions, useGrammarState } from "@/lib/grammarStore";
 import { DIALOGUES } from "@/data/dialogues";
 import { isCorrect } from "@/lib/answers";
-import { sceneAt } from "@/lib/localDialogues";
 import { localQuestions } from "@/lib/localQuestions";
 import { useStagedValue } from "@/lib/motion";
 import { speakLines, stopSpeech } from "@/lib/speech";
@@ -472,8 +471,11 @@ export default function GrammarSection({
       return;
     }
     const shownTitles = new Set(aiSnippets.map((x) => x.title));
-    const next = (DIALOGUES[topic.id] ?? []).find((d) => !shownTitles.has(d.title))
-      ?? sceneAt(topic.level, aiSnippets.length + idx);
+    const next = (DIALOGUES[topic.id] ?? []).find((d) => !shownTitles.has(d.title));
+    if (!next) {
+      setNote("Bu konunun tüm hazır diyalogları gösterildi.");
+      return;
+    }
     grammarActions.addSnippet(topic.id, next);
     setNote("Yeni kesit eklendi.");
   }

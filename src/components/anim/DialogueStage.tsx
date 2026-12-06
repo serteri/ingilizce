@@ -1,4 +1,5 @@
 import { SoundWave } from "@/components/anim/Effects";
+import TalkingCharacter from "@/components/anim/TalkingCharacter";
 
 export type Speaker = "A" | "B";
 /** "live" loops while audio plays, "burst" gestures a few times, "still" only highlights. */
@@ -19,53 +20,7 @@ const TONE: Record<Speaker, { stroke: string; ring: string; bg: string; wave: st
   B: { stroke: "#7c3aed", ring: "border-violet-400", bg: "bg-violet-50", wave: "text-violet-600" },
 };
 
-function Figure({ who, active, talk }: { who: Speaker; active: boolean; talk: Talk }) {
-  const motion = active && talk !== "still" ? `fig-${talk}` : "";
-  return (
-    <svg
-      viewBox="0 0 80 110"
-      aria-hidden="true"
-      // B is mirrored so the two face each other.
-      className={`h-24 w-16 sm:h-28 sm:w-20 ${who === "B" ? "-scale-x-100" : ""} ${motion}`}
-      fill="none"
-      stroke={TONE[who].stroke}
-      strokeWidth={4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <ellipse cx={40} cy={106} rx={22} ry={3} fill="#cbd5e1" stroke="none" />
-      <g className="fig-body">
-        <circle cx={40} cy={26} r={18} fill="#fff" />
-        {who === "A" ? (
-          <path d="M28 12 Q38 2 52 10" />
-        ) : (
-          <path d="M23 22 Q22 4 42 6 Q60 8 57 30" />
-        )}
-        <circle cx={36} cy={23} r={2.4} fill={TONE[who].stroke} stroke="none" />
-        <circle cx={49} cy={23} r={2.4} fill={TONE[who].stroke} stroke="none" />
-        <ellipse
-          className="fig-mouth"
-          cx={43}
-          cy={34}
-          rx={5}
-          ry={active ? 3 : 1}
-          fill={TONE[who].stroke}
-          stroke="none"
-        />
-        <path d="M40 44 V74" />
-        <path d="M40 74 L29 103 M40 74 L52 103" />
-        <path d="M40 52 L25 68" />
-        {/* The arm toward the partner gestures from the shoulder. */}
-        <path
-          className="fig-arm"
-          d={active ? "M40 52 L56 56 L66 41" : "M40 52 L54 70"}
-        />
-      </g>
-    </svg>
-  );
-}
-
-/** Two line characters, each with an own speech bubble. */
+/** Two expressive characters, each with an own speech bubble. */
 export default function DialogueStage({
   speaker,
   talk = "still",
@@ -112,12 +67,12 @@ export default function DialogueStage({
                 active ? "scale-110" : "scale-95 opacity-45"
               }`}
             >
-              <Figure who={who} active={active} talk={talk} />
+              <TalkingCharacter who={who} active={active} talk={talk} />
               <span
                 className="mt-1 rounded-full px-2 text-xs font-bold text-white"
                 style={{ background: tone.stroke }}
               >
-                {who}
+                {who === "A" ? "Mia" : "Sam"}
               </span>
             </div>
           </div>

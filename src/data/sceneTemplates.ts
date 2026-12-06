@@ -21,19 +21,7 @@ const t = (title: string, explanation: string, lines: string[], variants: Templa
   variants,
 });
 
-const TEMPLATES: Record<Level, Template[]> = {
-  A1: [
-    t("Kafe", "Can I have ... ? kibar sipariştir.", ["A|Hello. What would you like?|Merhaba. Ne istersiniz?", "B|Can I have {a}, please?|{A} alabilir miyim?", "A|Anything else?|Başka bir şey?", "B|Yes, {b}, please.|Evet, {B} lütfen."], ["a coffee|Bir kahve|a cake|bir kek", "a tea|Bir çay|a sandwich|bir sandviç", "an orange juice|Bir portakal suyu|a biscuit|bir bisküvi"]),
-    t("İş yeri", "be fiili ve basit sorular.", ["A|Are you new here?|Burada yeni misin?", "B|Yes, I am. I work in {a}.|Evet. Çalıştığım bölüm: {A}.", "A|Where is your desk?|Masan nerede?", "B|It is next to {b}.|Hemen yanında: {B}."], ["sales|satış|the window|pencere", "the kitchen|mutfak|the door|kapı", "the office|ofis|the printer|yazıcı"]),
-    t("Seyahat", "Where is ... ? ile yer sorulur.", ["A|Excuse me, where is {a}?|Affedersiniz, aradığım yer: {A}. Nerede?", "B|It is near {b}.|Şuraya yakın: {B}.", "A|Is it far?|Uzak mı?", "B|No, it is five minutes.|Hayır, beş dakika."], ["the station|istasyon|the park|park", "the hotel|otel|the bank|banka", "the bus stop|otobüs durağı|the school|okul"]),
-    t("Alışveriş", "How much ... ? fiyat sorar.", ["A|Can I help you?|Yardımcı olabilir miyim?", "B|How much is this {a}?|Şunun fiyatı ne: {A}?", "A|It is {b} pounds.|{B} sterlin.", "B|Okay, I will take it.|Tamam, alıyorum."], ["shirt|gömlek|ten|On", "bag|çanta|twenty|Yirmi", "book|kitap|five|Beş"]),
-    t("Doktor", "I have ... ile şikâyet anlatılır.", ["A|What is the matter?|Şikâyetiniz ne?", "B|I have {a}.|Bende {A} var.", "A|Please {b}.|Lütfen {B}.", "B|Thank you, doctor.|Teşekkürler doktor."], ["a headache|baş ağrısı|drink water|su için", "a cold|soğuk algınlığı|stay at home|evde kalın", "a sore throat|boğaz ağrısı|drink hot tea|sıcak çay için"]),
-    t("Arkadaş sohbeti", "like + isim ile beğeni.", ["A|Do you like {a}?|{A} sever misin?", "B|Yes, I do. I love it.|Evet, bayılırım.", "A|What about {b}?|Peki {B}?", "B|No, I don't like it.|Hayır, onu sevmem."], ["football|Futbol|tennis|tenis", "pizza|Pizza|fish|balık", "music|Müzik|television|televizyon"]),
-    t("Günlük rutin", "Present Simple ile rutin.", ["A|When do you {a}?|Ne zaman {A}?", "B|I {a} at {b}.|Saat {B}.", "A|Every day?|Her gün mü?", "B|Yes, every day.|Evet, her gün."], ["get up|kalkarsın|seven|yedide", "have lunch|öğle yemeği yersin|one|birde", "go to bed|yatarsın|eleven|on birde"]),
-    t("Telefon", "Can I speak to ... ? telefon kalıbıdır.", ["A|Hello?|Alo?", "B|Hi, can I speak to {a}?|Merhaba, {A} ile görüşebilir miyim?", "A|Sorry, {a} is {b}.|Üzgünüm, {A} şu an {B}.", "B|Okay, I will call later.|Peki, sonra ararım."], ["Ali|Ali|at work|işte", "Elif|Elif|at school|okulda", "Tom|Tom|in the shower|duşta"]),
-    t("Plan yapma", "Let's ... öneri sunar.", ["A|Are you free on {a}?|{A} boş musun?", "B|Yes, I am.|Evet, boşum.", "A|Let's {b}.|Hadi {B}.", "B|Great idea!|Harika fikir!"], ["Saturday|Cumartesi|go to the cinema|sinemaya gidelim", "Sunday|Pazar|play football|futbol oynayalım", "Friday|Cuma|have dinner|akşam yemeği yiyelim"]),
-    t("Ev", "There is / Where is ev içinde yer anlatır.", ["A|Where is my {a}?|{A} nerede?", "B|It is on {b}.|Şunun üstünde: {B}.", "A|I can't see it.|Göremiyorum.", "B|Look again. There it is!|Tekrar bak. İşte orada!"], ["phone|Telefonum|the table|masa", "key|Anahtarım|the chair|sandalye", "wallet|Cüzdanım|the sofa|koltuk"]),
-  ],
+const TEMPLATES: Partial<Record<Level, Template[]>> = {
   A2: [
     t("Kafe", "would like ve geçmiş zaman.", ["A|Did you try the {a} last time?|Geçen sefer {A} denedin mi?", "B|Yes, it was delicious.|Evet, çok lezzetliydi.", "A|Would you like it with {b}?|Yanında {B} ister misiniz?", "B|Yes, please. That sounds good.|Evet lütfen. Kulağa hoş geliyor."], ["soup|çorbayı|bread|ekmek", "cheesecake|cheesecake'i|ice cream|dondurma", "omelette|omleti|salad|salata"]),
     t("İş yeri", "can ile yardım isteme.", ["A|Can you help me with {a}?|Şu konuda yardım eder misin: {A}?", "B|Sure, but I have to finish {b} first.|Tabii ama önce bitirmem gereken şey var: {B}.", "A|How long will it take?|Ne kadar sürer?", "B|About ten minutes.|Yaklaşık on dakika."], ["the printer|yazıcı|an email|bir e-posta", "this form|bu form|a phone call|bir telefon görüşmesi", "the schedule|program|my report|raporum"]),
@@ -84,10 +72,10 @@ const TEMPLATES: Record<Level, Template[]> = {
   ],
 };
 
-/** Thirty scenes per level, ordered situation by situation. */
+/** Thirty scenes for A2 and above. A1 uses the hand-written dialogues in a1Dialogues.ts. */
 export function templateScenes(level: Level): Snippet[] {
   return [0, 1, 2].flatMap((v) =>
-    TEMPLATES[level].map((tpl) => {
+    (TEMPLATES[level] ?? []).map((tpl) => {
       const [a, A, b, B] = tpl.variants[v].split("|");
       const slots: Record<string, string> = { a, A, b, B };
       const fill = (s: string) => {

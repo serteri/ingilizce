@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import DialogueStage, { speakerOf, type Bubble } from "@/components/anim/DialogueStage";
 import { DIALOGUES } from "@/data/dialogues";
 import { TOPICS, type Snippet } from "@/data/grammar";
-import { dialogueActions } from "@/lib/dialogueStore";
-import { grammarActions, useGrammarState } from "@/lib/grammarStore";
-import { sceneAt } from "@/lib/localDialogues";
+import { useGrammarState } from "@/lib/grammarStore";
 import { speakLines, stopSpeech } from "@/lib/speech";
 
 /** Breath between two turns. */
@@ -93,7 +91,7 @@ function usePlayer(lines: Line[]) {
 }
 
 export function Player({ dialogue }: { dialogue: Snippet }) {
-  const [showTr, setShowTr] = useState(true);
+  const [showTr, setShowTr] = useState(false);
   const { index, playing, message, play, stop } = usePlayer(dialogue.lines);
   const spoken = dialogue.lines.slice(0, index + 1);
   const current = dialogue.lines[index];
@@ -133,7 +131,7 @@ export function Player({ dialogue }: { dialogue: Snippet }) {
           ⏹ Durdur
         </button>
         <button onClick={() => setShowTr((v) => !v)} className={plain}>
-          {showTr ? "Türkçeyi gizle" : "Türkçe çeviri"}
+          {showTr ? "Türkçeyi gizle" : "Türkçeyi göster"}
         </button>
         <span className="text-xs text-slate-500">
           {index + 1} / {dialogue.lines.length}
@@ -146,6 +144,32 @@ export function Player({ dialogue }: { dialogue: Snippet }) {
         />
       </div>
       {message && <p className="text-xs text-amber-700">{message}</p>}
+      <ol className="space-y-1.5">
+        {dialogue.lines.map((l, i) => (
+          <li
+            key={`${i}-${l.text}`}
+            className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${
+              i === index ? "bg-blue-50 ring-1 ring-blue-300" : "bg-slate-50"
+            }`}
+          >
+            <button
+              onClick={() => {
+                stop();
+                speakLines([l], () => {});
+              }}
+              aria-label={`Listen: ${l.text}`}
+              className="shrink-0 rounded-md bg-white px-1.5 text-xs ring-1 ring-slate-200 hover:bg-slate-100"
+            >
+              🔊
+            </button>
+            <span>
+              <b className="mr-1 text-slate-500">{speakerOf(l.who) === "A" ? "Mia" : "Sam"}:</b>
+              {l.text}
+              {showTr && l.tr && <span className="block text-xs text-slate-500">{l.tr}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
       <p className="text-sm text-slate-600">💡 {dialogue.explanation}</p>
     </div>
   );
@@ -156,16 +180,7 @@ export default function DialoguePlayer({ topicId }: { topicId: string }) {
   const generated = useGrammarState().snippets[topic.id] ?? [];
   const list = [...(DIALOGUES[topic.id] ?? []), topic.snippet, ...generated];
   const [selected, setSelected] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
   const at = Math.min(selected, list.length - 1);
-
-  function fresh() {
-    const next = dialogueActions.next(topic.level);
-    grammarActions.addSnippet(topic.id, sceneAt(topic.level, next));
-    // The store keeps only the newest few, so the new one is last.
-    setSelected(Number.MAX_SAFE_INTEGER);
-    setNote("Yeni bir diyalog eklendi.");
-  }
 
   return (
     <div className="space-y-3">
@@ -184,18 +199,7 @@ export default function DialoguePlayer({ topicId }: { topicId: string }) {
             {d.title}
           </button>
         ))}
-        <button
-          onClick={fresh}
-          className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-200 disabled:opacity-60"
-        >
-          ✨ Yeni Diyalog
-        </button>
       </div>
-      {note && (
-        <p role="status" className="text-xs text-indigo-700">
-          {note}
-        </p>
-      )}
       {/* A new key stops the old playback and resets the scene. */}
       <Player key={`${at}-${list[at].title}`} dialogue={list[at]} />
     </div>

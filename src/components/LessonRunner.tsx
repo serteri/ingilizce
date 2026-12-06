@@ -18,7 +18,7 @@ export type Step =
   | { type: "mistake"; item: A1Mistake }
   | { type: "q"; q: A1Question; repeat?: boolean };
 
-export type LessonResult = { correct: number; total: number; passed: boolean; xp: number };
+export type LessonResult = { correct: number; total: number; passed: boolean; xp: number; best: number };
 
 export const MASTERY_SIZE = 6;
 export const MASTERY_PASS = 5;
@@ -35,34 +35,54 @@ function shuffled<T>(list: T[], seed: number) {
 
 const q = (question: A1Question): Step => ({ type: "q", q: question });
 
-/** Node 1 "Discover": show it, then ask. Show new words, then ask again. */
+/** A spot-the-mistake question made from a "Why is it wrong?" case of the unit. */
+const spot = (m: A1Mistake): Step =>
+  q({
+    kind: "spot",
+    prompt: "Find the mistake and fix it",
+    wrong: m.wrong,
+    answer: m.right,
+    why: m.why,
+    whyTr: m.whyTr,
+  });
+
+/**
+ * Node 1 "Discover" (9 steps): animated teaching, blocks that transform, new words,
+ * then build, reply to a real mini-dialogue, spot a mistake and listen.
+ */
 export function discoverSteps(u: A1Unit): Step[] {
   const Q = u.questions;
   return [
     { type: "visual", visual: u.visuals[0] },
+    { type: "visual", visual: u.transform },
     q(Q[0]),
-    q(Q[1]),
     { type: "vocab", items: u.vocab.slice(0, 3) },
     q(Q[2]),
-    q(Q[3]),
-    q(Q[4]),
+    q(Q[5]),
+    q(u.replies[0]),
+    spot(u.mistakes[0]),
+    q(Q[7]),
   ];
 }
 
-/** Node 2 "Build & Say": more visuals, new words, spoken examples, common mistakes. */
+/**
+ * Node 2 "Build & Say" (9 steps): natural vs common mistake, new words, fill, build,
+ * real-life sentences to hear, another mini-dialogue and more mistakes to fix.
+ */
 export function practiceSteps(u: A1Unit): Step[] {
   const Q = u.questions;
+  const extra = u.visuals.slice(2).map<Step>((visual) => ({ type: "visual", visual }));
   return [
-    ...u.visuals.slice(1).map<Step>((visual) => ({ type: "visual", visual })),
-    q(Q[5]),
-    q(Q[6]),
+    { type: "visual", visual: u.visuals[1] },
+    ...extra,
+    spot(u.mistakes[1]),
     { type: "vocab", items: u.vocab.slice(3) },
-    q(Q[7]),
-    { type: "examples", items: u.examples.slice(0, 4) },
-    { type: "examples", items: u.examples.slice(4) },
-    ...u.mistakes.map<Step>((item) => ({ type: "mistake", item })),
+    q(Q[6]),
     q(Q[8]),
-    q(Q[9]),
+    { type: "examples", items: u.examples },
+    q(u.replies[1]),
+    ...(extra.length ? [] : [q(Q[9])]),
+    spot(u.mistakes[2]),
   ];
 }
 
@@ -71,9 +91,13 @@ export const newSeed = () => Date.now() % 100000;
 
 /** Node 3 "Mastery Check": six mixed questions, nothing is taught. */
 export function masterySteps(u: A1Unit, seed: number): Step[] {
-  const reserved = u.questions.slice(10);
-  const rest = shuffled(u.questions.slice(0, 10), seed).slice(0, MASTERY_SIZE - reserved.length);
-  return shuffled([...reserved, ...rest], seed + 7).map(q);
+  const Q = u.questions;
+  const pickOf = <T,>(list: T[], k: number) => shuffled(list, seed + k)[0];
+  const extras = shuffled([Q[10], Q[13], Q[1], Q[3], Q[4]], seed + 3).slice(0, 2);
+  return shuffled(
+    [q(Q[11]), q(Q[12]), q(pickOf(u.replies, 1)), spot(pickOf(u.mistakes, 2)), ...extras.map(q)],
+    seed + 7,
+  );
 }
 
 const BTN =
@@ -98,6 +122,7 @@ function QuestionView({
   mastery,
   repeat,
   cheer,
+  combo,
   onVerdict,
   onNext,
 }: {
@@ -105,6 +130,8 @@ function QuestionView({
   mastery: boolean;
   repeat: boolean;
   cheer: string;
+  /** Correct answers in a row, counting this one. */
+  combo: number;
   onVerdict: (ok: boolean) => void;
   onNext: () => void;
 }) {
@@ -112,13 +139,16 @@ function QuestionView({
   const [text, setText] = useState("");
   const [built, setBuilt] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<boolean | null>(null);
-  const words =
+  const rightWords = question.kind === "build" || question.kind === "spot" ? question.answer.split(" ") : [];
+  const lower = rightWords.map((w) => w.toLowerCase());
+  // A spot-the-mistake bank holds the right words plus the wrong ones from the faulty sentence.
+  const bank =
     question.kind === "build"
-      ? shuffled(
-          [...question.answer.split(" "), ...(question.extra ?? [])],
-          question.answer.length * 7 + question.tr.length,
-        )
-      : [];
+      ? [...rightWords, ...(question.extra ?? [])]
+      : question.kind === "spot"
+        ? [...rightWords, ...question.wrong.split(" ").filter((w) => !lower.includes(w.toLowerCase()))]
+        : [];
+  const words = bank.length ? shuffled(bank, question.answer.length * 7 + question.prompt.length) : [];
 
   function check(given: string) {
     if (verdict !== null) return;
@@ -127,7 +157,7 @@ function QuestionView({
     setVerdict(ok);
     if (ok) playCorrect();
     else playWrong();
-    if (ok && question.kind === "build") speakLines([{ who: "A", text: question.answer }], () => {});
+    if (ok && (question.kind === "build" || question.kind === "spot")) speakLines([{ who: "A", text: question.answer }], () => {});
     onVerdict(ok);
   }
 
@@ -139,7 +169,11 @@ function QuestionView({
         ? "Build the sentence"
         : question.kind === "listen"
           ? "Listen and choose"
-          : null;
+          : question.kind === "reply"
+            ? "Reply in the conversation"
+            : question.kind === "spot"
+              ? "Spot the mistake"
+              : null;
 
   return (
     <div className={`space-y-4 ${verdict === false ? "anim-shake" : ""}`}>
@@ -149,8 +183,34 @@ function QuestionView({
         </p>
       )}
       {instruction && <p className="text-sm font-extrabold uppercase tracking-wide text-slate-500">{instruction}</p>}
-      {question.kind !== "build" && question.kind !== "listen" && (
+      {(question.kind === "choice" || question.kind === "reply") && (
         <p className="text-xl font-bold text-slate-800">{question.prompt}</p>
+      )}
+
+      {question.kind === "reply" && (
+        <div className="space-y-2 rounded-2xl bg-slate-50 p-3">
+          {question.context.map((l, i) => (
+            <div key={i} className={`flex items-center gap-2 ${l.who === "B" ? "flex-row-reverse" : ""}`}>
+              <span className="text-2xl" aria-hidden="true">
+                {l.who === "A" ? "👩" : "🧑"}
+              </span>
+              <span className="anim-pop rounded-2xl border-2 border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-800">
+                {l.text}
+              </span>
+              <SpeakButton text={l.text} />
+            </div>
+          ))}
+          <p className="text-center text-sm font-bold text-sky-700">💬 Your reply?</p>
+        </div>
+      )}
+
+      {question.kind === "spot" && (
+        <div className="space-y-2">
+          <p className="anim-shake rounded-2xl border-2 border-rose-300 bg-rose-50 px-4 py-3 text-lg font-bold text-rose-700 line-through">
+            ✗ {question.wrong}
+          </p>
+          <p className="text-sm text-slate-500">Build the correct sentence.</p>
+        </div>
       )}
 
       {question.kind === "listen" && (
@@ -160,7 +220,7 @@ function QuestionView({
         </div>
       )}
 
-      {(question.kind === "choice" || question.kind === "listen") && (
+      {(question.kind === "choice" || question.kind === "listen" || question.kind === "reply") && (
         <div className="grid gap-2">
           {question.options.map((o) => {
             const right = settled && o === question.answer;
@@ -209,11 +269,11 @@ function QuestionView({
         </form>
       )}
 
-      {question.kind === "build" && (
+      {(question.kind === "build" || question.kind === "spot") && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <SpeakButton text={question.answer} big />
-            <TrHint text={question.tr} />
+            {question.kind === "build" && <SpeakButton text={question.answer} big />}
+            <TrHint text={question.kind === "build" ? question.tr : question.whyTr} />
           </div>
           <div
             aria-label="Your sentence"
@@ -259,9 +319,16 @@ function QuestionView({
           role="status"
           className={`anim-drawer -mx-5 -mb-5 space-y-2 rounded-b-2xl border-t-4 px-5 py-4 ${
             verdict ? "border-emerald-300 bg-emerald-100 text-emerald-900" : "border-rose-300 bg-rose-100 text-rose-900"
-          }`}
+          } ${verdict && combo >= 3 ? "anim-combo" : ""}`}
         >
-          <p className="text-lg font-extrabold">{verdict ? `✓ ${cheer}` : "✗ Almost!"}</p>
+          <p className="text-lg font-extrabold">
+            {verdict ? `✓ ${cheer}` : "✗ Almost!"}
+            {verdict && combo >= 2 && (
+              <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-sm text-orange-700">
+                <span className="anim-flame">🔥</span> Combo ×{combo}
+              </span>
+            )}
+          </p>
           {!verdict && (
             <p className="text-sm">
               Correct answer: <b>{question.answer}</b>
@@ -287,14 +354,14 @@ function Confetti() {
   const colors = ["#58cc02", "#1cb0f6", "#ff9600", "#ff4b4b", "#ce82ff", "#ffc800"];
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      {Array.from({ length: 32 }, (_, i) => (
+      {Array.from({ length: 64 }, (_, i) => (
         <span
           key={i}
           className="confetti"
           style={{
             left: `${(i * 37) % 100}%`,
             background: colors[i % colors.length],
-            animationDelay: `${((i * 53) % 12) / 10}s`,
+            animationDelay: `${((i * 53) % 18) / 10}s`,
           }}
         />
       ))}
@@ -329,15 +396,19 @@ export default function LessonRunner({
   const [startXp] = useState(() => readXp());
   const [mood, setMood] = useState<{ state: MascotState; say: string } | null>(null);
   const [cheerAt, setCheerAt] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
 
   // Stops any spoken example when the lesson closes.
   useEffect(() => () => stopSpeech(), []);
 
   const step = steps[at];
+  // Questions that will come back at the end of this lesson.
+  const queued = steps.slice(at + 1).filter((x) => x.type === "q" && x.repeat).length;
 
   function finish(sc: { correct: number; total: number }) {
     const passed = mastery ? sc.correct >= MASTERY_PASS : true;
-    const r: LessonResult = { ...sc, passed, xp: Math.max(0, readXp() - startXp) };
+    const r: LessonResult = { ...sc, passed, xp: Math.max(0, readXp() - startXp), best: bestStreak };
     if (passed) playWin();
     setResult(r);
     onComplete(r);
@@ -367,9 +438,13 @@ export default function LessonRunner({
       if (step.repeat) gameActions.assisted();
       else gameActions.correct();
       setCheerAt(cheerAt + 1);
-      setMood({ state: "happy", say: CHEERS[cheerAt % CHEERS.length] });
+      const run = streak + 1;
+      setStreak(run);
+      setBestStreak(Math.max(bestStreak, run));
+      setMood({ state: "happy", say: run >= 3 ? `Combo ×${run}! You're on fire!` : CHEERS[cheerAt % CHEERS.length] });
     } else {
       gameActions.wrong();
+      setStreak(0);
       if (!mastery) next = [...steps, { type: "q", q: step.q, repeat: true }];
       setMood({ state: "oops", say: mastery ? "Almost! Keep going." : `Almost! ${step.q.why}` });
     }
@@ -381,26 +456,46 @@ export default function LessonRunner({
     "anim-scene relative mx-auto max-w-2xl space-y-4 overflow-clip rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-lg";
 
   if (result) {
+    const accuracy = result.total ? Math.round((result.correct / result.total) * 100) : 100;
     return (
       <div className={shell}>
         {result.passed && <Confetti />}
-        <div className="flex flex-col items-center gap-2 text-center">
-          <CoachMascot state={result.passed ? "celebrating" : "oops"} size={130} />
-          <h2 className="text-2xl font-extrabold text-slate-800">
+        <div className="relative flex flex-col items-center gap-3 py-2 text-center">
+          {result.passed && (
+            <span aria-hidden="true" className="anim-sun pointer-events-none absolute top-0 -z-0 text-[9rem] leading-none opacity-20">
+              ☀️
+            </span>
+          )}
+          <div className="relative z-10">
+            <CoachMascot state={result.passed ? "celebrating" : "oops"} size={150} />
+          </div>
+          <h2 className="relative z-10 text-3xl font-extrabold text-slate-800">
             {mastery ? (result.passed ? "Unit complete!" : "Almost there!") : "Lesson complete!"}
           </h2>
-          <p className="text-slate-600">
+          <p className="relative z-10 text-slate-600">
             {mastery && !result.passed
               ? `You need ${MASTERY_PASS} out of ${MASTERY_SIZE}. You got ${result.correct}. Try again!`
               : mastery
-                ? `${result.correct} out of ${result.total} correct. The next unit is open!`
-                : `${result.correct} out of ${result.total} right the first time.`}
+                ? "The next unit is open!"
+                : "Every question is done. Nice work!"}
           </p>
-          {result.xp > 0 && (
-            <p className="anim-xp rounded-full bg-amber-100 px-5 py-2 text-xl font-extrabold text-amber-700">
-              ⭐ +{result.xp} XP
-            </p>
-          )}
+          <ul className="relative z-10 grid w-full max-w-sm grid-cols-3 gap-2">
+            {[
+              { icon: "⭐", label: "XP", value: `+${result.xp}`, tone: "bg-amber-100 text-amber-700" },
+              { icon: "🎯", label: "Accuracy", value: `${accuracy}%`, tone: "bg-emerald-100 text-emerald-700" },
+              { icon: "🔥", label: "Best combo", value: `×${result.best}`, tone: "bg-orange-100 text-orange-700" },
+            ].map((x, i) => (
+              <li
+                key={x.label}
+                style={{ ["--d" as string]: i }}
+                className={`anim-stat rounded-2xl border-b-4 border-black/10 px-2 py-3 ${x.tone}`}
+              >
+                <p className="text-xl">{x.icon}</p>
+                <p className="anim-xp text-xl font-extrabold">{x.value}</p>
+                <p className="text-[11px] font-bold uppercase">{x.label}</p>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="text-center">
           <button onClick={onExit} className={BTN_GREEN}>
@@ -463,6 +558,20 @@ export default function LessonRunner({
             style={{ width: `${Math.max(6, (at / steps.length) * 100)}%` }}
           />
         </div>
+        {streak >= 2 && (
+          <span className="rounded-full bg-orange-100 px-2 py-1 text-sm font-extrabold text-orange-700">
+            <span className="anim-flame">🔥</span> ×{streak}
+          </span>
+        )}
+        {queued > 0 && (
+          <span
+            key={queued}
+            title="Questions you will see again"
+            className="anim-queue rounded-full bg-amber-100 px-2 py-1 text-sm font-extrabold text-amber-800"
+          >
+            🔁 {queued}
+          </span>
+        )}
         <button
           aria-label={sound ? "Sound on" : "Sound off"}
           aria-pressed={sound}
@@ -491,7 +600,7 @@ export default function LessonRunner({
         </p>
       </div>
 
-      <div key={`${at}-${step.type}`} className="anim-scene space-y-4">
+      <div key={`${at}-${step.type}`} className="anim-step space-y-4">
         {step.type === "visual" && <VisualTeach visual={step.visual} />}
 
         {step.type === "vocab" && (
@@ -574,6 +683,7 @@ export default function LessonRunner({
             mastery={mastery}
             repeat={!!step.repeat}
             cheer={mood?.say ?? "Great job!"}
+            combo={streak}
             onVerdict={verdict}
             onNext={() => advance(steps)}
           />

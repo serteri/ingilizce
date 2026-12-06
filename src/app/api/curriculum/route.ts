@@ -1,5 +1,6 @@
 import { TOPICS } from "@/data/grammar";
-import { isLevel } from "@/data/levels";
+import guideIndex from "@/data/guideIndex.json";
+import { isLevel, type Level } from "@/data/levels";
 import {
   grammarReferences,
   guideFiles,
@@ -39,9 +40,15 @@ export async function GET(request: Request) {
     words: await guideFiles("words"),
     idioms: await guideFiles("idioms"),
   };
+  // The static index (built by `npm run guide:index`) works on Vercel, where
+  // neither the guide folder nor pdftotext exists. PDFs are read only locally.
+  const indexed = (guideIndex as { word: string; pos: string; level: Level; source: string }[]).filter(
+    (w) => w.level === level,
+  );
+  if (indexed.length > 0) return Response.json({ words: indexed, files, from: "index" });
   try {
     const words = (await guideWords()).filter((w) => w.level === level);
-    return Response.json({ words, files });
+    return Response.json({ words, files, from: "pdf" });
   } catch {
     return Response.json({
       words: [],
