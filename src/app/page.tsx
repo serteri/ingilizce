@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react";
 import StatBadge from "@/components/anim/StatBadge";
 import HomeScreen from "@/components/HomeScreen";
-import LevelExam from "@/components/LevelExam";
 import LearningPathSection from "@/components/LearningPathSection";
 import LevelGate from "@/components/LevelGate";
 import LibraryHub from "@/components/LibraryHub";
@@ -12,7 +11,7 @@ import VoiceSection from "@/components/VoiceSection";
 import type { VoiceStatus } from "@/components/VoiceSession";
 import { LEVELS, type Level } from "@/data/levels";
 import { useGameState } from "@/lib/gameStore";
-import { setLevel, useLevel } from "@/lib/levelStore";
+import { setLevel, unlockAllLevels, useLevel } from "@/lib/levelStore";
 import { useStagedValue } from "@/lib/motion";
 import { useVocabState } from "@/lib/vocabStore";
 
@@ -61,8 +60,7 @@ export default function Home() {
   } = useStagedValue<Section>("path");
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const vocab = useVocabState();
-  const { level: saved, max, failedAt, ready: levelReady } = useLevel();
-  const [examOpen, setExamOpen] = useState(false);
+  const { level: saved, max, ready: levelReady } = useLevel();
   const [atHome, setAtHome] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const ceiling = LEVELS.indexOf(max ?? "A1");
@@ -125,7 +123,7 @@ export default function Home() {
             )}
             {saved && ceiling < LEVELS.length - 1 && (
               <button
-                onClick={() => setExamOpen(true)}
+                onClick={unlockAllLevels}
                 className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-300 hover:bg-blue-50"
               >
                 🔐 Seviye Kilidini Aç
@@ -212,14 +210,8 @@ export default function Home() {
             max={max}
             voiceActive={status !== null}
             onContinue={() => setAtHome(false)}
-            onUnlock={() => {
-              setAtHome(false);
-              setExamOpen(true);
-            }}
+            onUnlock={unlockAllLevels}
           />
-        )}
-        {!choosing && examOpen && max && (
-          <LevelExam key={`exam-${max}`} max={max} failedAt={failedAt} onClose={() => setExamOpen(false)} />
         )}
         {/* Content is keyed by level so it restarts when the level changes. */}
         {/* Unmounted at home so lesson audio stops. */}

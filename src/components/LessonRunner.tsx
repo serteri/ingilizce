@@ -2,20 +2,25 @@
 
 import { useEffect, useState } from "react";
 import type { A1Example, A1Mistake, A1Question, A1Unit, VocabItem, Visual } from "@/data/a1GrammarUnits";
+import { A1_BRIDGE_N1 } from "@/data/a1BridgeExamples";
 import { normalize } from "@/lib/answers";
 import { gameActions } from "@/lib/gameStore";
 import { setSoundEnabled, soundEnabled, playCorrect, playWin, playWrong } from "@/lib/soundFx";
-import { speakLines, stopSpeech } from "@/lib/speech";
+import { speakLines, stopSpeech, useActivity } from "@/lib/speech";
 import CoachMascot, { type MascotState } from "./CoachMascot";
 import SpeakButton from "./SpeakButton";
 import TrHint from "./TrHint";
+import { PronounceStep, WordCard } from "./TeachSteps";
 import VisualTeach from "./VisualTeach";
 
+/**
+ * Every node runs in this order: teach_concept → teach_word → pronounce → q (practice).
+ * Practice only asks what was just taught; the mastery node (all "q") re-checks it.
+ */
 export type Step =
-  | { type: "visual"; visual: Visual }
-  | { type: "vocab"; items: VocabItem[] }
-  | { type: "examples"; items: A1Example[] }
-  | { type: "mistake"; item: A1Mistake }
+  | { type: "teach_concept"; visual: Visual }
+  | { type: "teach_word"; item: VocabItem }
+  | { type: "pronounce"; text: string; ipa?: string; more?: A1Example[] }
   | { type: "q"; q: A1Question; repeat?: boolean };
 
 export type LessonResult = { correct: number; total: number; passed: boolean; xp: number; best: number };
@@ -46,17 +51,40 @@ const spot = (m: A1Mistake): Step =>
     whyTr: m.whyTr,
   });
 
+const concept = (visual: Visual): Step => ({ type: "teach_concept", visual });
+const word = (item: VocabItem): Step => ({ type: "teach_word", item });
+const say = (text: string, ipa?: string, more?: A1Example[]): Step => ({ type: "pronounce", text, ipa, more });
+
+/** "Natural or not?" shown as two columns, built from the unit's mistake cases. */
+function mistakeVisual(list: A1Mistake[]): Visual {
+  return {
+    kind: "compare",
+    title: "Natural or common mistake?",
+    leftTitle: "✓ Natural",
+    rightTitle: "✗ Common mistake",
+    left: list.map((m) => m.right),
+    right: list.map((m) => m.wrong),
+    mode: "wrong",
+    tip: list[0].why,
+    tr: list.map((m) => m.whyTr).join(" "),
+  };
+}
+
 /**
- * Node 1 "Discover" (9 steps): animated teaching, blocks that transform, new words,
- * then build, reply to a real mini-dialogue, spot a mistake and listen.
+ * Node 1 "Discover": the animated rule, the blocks that transform, a natural-vs-mistake
+ * look, three new words and sentences to say. Then six practice questions.
  */
 export function discoverSteps(u: A1Unit): Step[] {
   const Q = u.questions;
+  const ex = u.examples;
   return [
-    { type: "visual", visual: u.visuals[0] },
-    { type: "visual", visual: u.transform },
+    concept(u.visuals[0]),
+    concept(u.transform),
+    concept(mistakeVisual([u.mistakes[0]])),
+    ...u.vocab.slice(0, 3).map(word),
+    say(u.vocab[0].word, u.vocab[0].ipa),
+    say(ex[0].en, undefined, [...ex.slice(1, 3), ...(A1_BRIDGE_N1[u.id] ?? [])]),
     q(Q[0]),
-    { type: "vocab", items: u.vocab.slice(0, 3) },
     q(Q[2]),
     q(Q[5]),
     q(u.replies[0]),
@@ -66,20 +94,23 @@ export function discoverSteps(u: A1Unit): Step[] {
 }
 
 /**
- * Node 2 "Build & Say" (9 steps): natural vs common mistake, new words, fill, build,
- * real-life sentences to hear, another mini-dialogue and more mistakes to fix.
+ * Node 2 "Build & Say": more patterns, the other mistakes, three more words, sentences to
+ * say. Then practice with building, filling, a mini-dialogue and fixing mistakes.
  */
 export function practiceSteps(u: A1Unit): Step[] {
   const Q = u.questions;
-  const extra = u.visuals.slice(2).map<Step>((visual) => ({ type: "visual", visual }));
+  const ex = u.examples;
+  const extra = u.visuals.slice(2).map(concept);
   return [
-    { type: "visual", visual: u.visuals[1] },
+    concept(u.visuals[1]),
     ...extra,
-    spot(u.mistakes[1]),
-    { type: "vocab", items: u.vocab.slice(3) },
+    concept(mistakeVisual([u.mistakes[1], u.mistakes[2]])),
+    ...u.vocab.slice(3).map(word),
+    say(u.vocab[3].word, u.vocab[3].ipa),
+    say(ex[4].en, undefined, ex.slice(5)),
     q(Q[6]),
     q(Q[8]),
-    { type: "examples", items: u.examples },
+    spot(u.mistakes[1]),
     q(u.replies[1]),
     ...(extra.length ? [] : [q(Q[9])]),
     spot(u.mistakes[2]),
@@ -317,10 +348,11 @@ function QuestionView({
       {settled && (
         <div
           role="status"
-          className={`anim-drawer -mx-5 -mb-5 space-y-2 rounded-b-2xl border-t-4 px-5 py-4 ${
+          className={`anim-drawer relative -mx-5 -mb-5 space-y-2 rounded-b-2xl border-t-4 px-5 py-4 ${
             verdict ? "border-emerald-300 bg-emerald-100 text-emerald-900" : "border-rose-300 bg-rose-100 text-rose-900"
           } ${verdict && combo >= 3 ? "anim-combo" : ""}`}
         >
+          {verdict && combo >= 3 && <Confetti count={26} />}
           <p className="text-lg font-extrabold">
             {verdict ? `✓ ${cheer}` : "✗ Almost!"}
             {verdict && combo >= 2 && (
@@ -350,11 +382,11 @@ function QuestionView({
   );
 }
 
-function Confetti() {
+function Confetti({ count = 64 }: { count?: number }) {
   const colors = ["#58cc02", "#1cb0f6", "#ff9600", "#ff4b4b", "#ce82ff", "#ffc800"];
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      {Array.from({ length: 64 }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
           className="confetti"
@@ -398,6 +430,7 @@ export default function LessonRunner({
   const [cheerAt, setCheerAt] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const activity = useActivity();
 
   // Stops any spoken example when the lesson closes.
   useEffect(() => () => stopSpeech(), []);
@@ -507,29 +540,30 @@ export default function LessonRunner({
   }
 
   const teaching = step.type !== "q";
-  const base: { state: MascotState; say: string } = teaching
-    ? {
-        state: "teaching",
-        say:
-          step.type === "visual"
-            ? "Watch the words move!"
-            : step.type === "vocab"
-              ? "New words! Tap to listen."
-              : step.type === "examples"
-                ? "Listen and say it out loud."
-                : "Careful! Many learners say this.",
-      }
-    : {
-        state: "idle",
-        say: step.repeat
-          ? "Let's try this one again!"
-          : step.q.kind === "build"
-            ? "Tap the words in order."
-            : step.q.kind === "listen"
-              ? "Listen carefully."
-              : "Your turn!",
-      };
-  const shown = step.type === "q" && mood ? mood : base;
+  const base: { state: MascotState; say: string } =
+    step.type === "teach_concept"
+      ? { state: "teaching", say: "Watch the blocks move!" }
+      : step.type === "teach_word"
+        ? { state: "teaching", say: "New word! Listen, then tap the examples." }
+        : step.type === "pronounce"
+          ? { state: "teaching", say: "Listen first. Then say it!" }
+          : {
+              state: "idle",
+              say: step.repeat
+                ? "Let's try this one again!"
+                : step.q.kind === "build"
+                  ? "Tap the words in order."
+                  : step.q.kind === "listen"
+                    ? "Listen carefully."
+                    : "Your turn!",
+            };
+  const shownMood = step.type === "q" && mood ? mood : base;
+  // Sound activity wins: the owl listens to you and talks along with the audio.
+  const shown: { state: MascotState; say: string } = activity.listening
+    ? { state: "listening", say: "I'm listening…" }
+    : activity.speaking
+      ? { state: "speaking", say: shownMood.say }
+      : shownMood;
   const answered = step.type === "q" && mood !== null;
 
   return (
@@ -584,7 +618,13 @@ export default function LessonRunner({
           {sound ? "🔊" : "🔇"}
         </button>
       </div>
-      <p className="text-xs font-extrabold uppercase tracking-wide text-slate-400">
+      <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-400">
+        <span
+          key={teaching ? "learn" : "practice"}
+          className={`anim-pop rounded-full px-2 py-0.5 ${teaching ? "bg-violet-100 text-violet-700" : "bg-emerald-100 text-emerald-700"}`}
+        >
+          {mastery ? "✅ Check" : teaching ? "📘 Learn" : "✏️ Practice"}
+        </span>
         {title}
         {mastery && ` · ${MASTERY_PASS}/${MASTERY_SIZE} to pass`}
       </p>
@@ -600,80 +640,18 @@ export default function LessonRunner({
         </p>
       </div>
 
-      <div key={`${at}-${step.type}`} className="anim-step space-y-4">
-        {step.type === "visual" && <VisualTeach visual={step.visual} />}
-
-        {step.type === "vocab" && (
-          <div className="space-y-3">
-            <p className="text-sm font-extrabold uppercase tracking-wide text-sky-700">New words</p>
-            <ul className="grid gap-3">
-              {step.items.map((it, i) => (
-                <li
-                  key={it.word}
-                  style={{ ["--d" as string]: i }}
-                  className="anim-row space-y-2 rounded-2xl border-2 border-b-4 border-slate-200 bg-white p-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-3xl" aria-hidden="true">
-                      {it.icon}
-                    </span>
-                    <div className="flex-1">
-                      <p className="text-lg font-extrabold text-slate-800">{it.word}</p>
-                      <span className="mr-2 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-violet-700">
-                        {it.kind}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{it.tr}</span>
-                    </div>
-                    <SpeakButton text={it.word} />
-                  </div>
-                  <ul className="space-y-1">
-                    {it.examples.map((ex) => (
-                      <li key={ex}>
-                        <button
-                          type="button"
-                          onClick={() => speakLines([{ who: "A", text: ex }], () => {})}
-                          className="w-full rounded-xl bg-sky-50 px-3 py-1.5 text-left text-sm font-semibold text-sky-900 hover:bg-sky-100"
-                        >
-                          🔊 {ex}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {step.type === "examples" && (
-          <div className="space-y-3">
-            <p className="text-sm font-extrabold uppercase tracking-wide text-sky-700">Listen and repeat</p>
-            <ul className="space-y-2">
-              {step.items.map((x, i) => (
-                <li
-                  key={x.en}
-                  style={{ ["--d" as string]: i }}
-                  className="anim-row flex items-center justify-between gap-2 rounded-2xl border-2 border-b-4 border-slate-200 bg-white p-3"
-                >
-                  <span className="font-bold text-slate-800">{x.en}</span>
-                  <SpeakButton text={x.en} />
-                </li>
-              ))}
-            </ul>
-            <TrHint text={step.items.map((x) => x.tr).join(" · ")} />
-          </div>
-        )}
-
-        {step.type === "mistake" && (
-          <div className="space-y-2 rounded-2xl border-2 border-amber-200 bg-amber-50 p-4">
-            <p className="text-sm font-extrabold uppercase tracking-wide text-amber-800">Why is it wrong?</p>
-            <p className="anim-shake text-lg font-bold text-rose-700 line-through">✗ {step.item.wrong}</p>
-            <p className="flex items-center gap-2 text-lg font-bold text-emerald-800">
-              ✓ {step.item.right} <SpeakButton text={step.item.right} />
-            </p>
-            <p className="text-sm font-semibold text-slate-700">{step.item.why}</p>
-            <TrHint text={step.item.whyTr} />
-          </div>
+      <div key={`${at}-${step.type}`} className="step-enter space-y-4">
+        {step.type === "teach_concept" && <VisualTeach key={at} visual={step.visual} />}
+        {step.type === "teach_word" && <WordCard key={at} item={step.item} />}
+        {step.type === "pronounce" && (
+          <PronounceStep
+            key={at}
+            text={step.text}
+            ipa={step.ipa}
+            more={step.more}
+            last={at + 1 >= steps.length}
+            onContinue={() => advance(steps)}
+          />
         )}
 
         {step.type === "q" && (
@@ -689,7 +667,7 @@ export default function LessonRunner({
           />
         )}
 
-        {teaching && (
+        {teaching && step.type !== "pronounce" && (
           <button onClick={() => advance(steps)} className={BTN_GREEN}>
             {at + 1 >= steps.length ? "Finish" : "Continue"}
           </button>

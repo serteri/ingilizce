@@ -1,8 +1,8 @@
 "use client";
 
-export type MascotState = "idle" | "teaching" | "happy" | "oops" | "celebrating";
+export type MascotState = "idle" | "teaching" | "listening" | "speaking" | "happy" | "oops" | "celebrating";
 
-/** Coach Leo: a round green owl with five animated states (see globals.css). */
+/** Coach Leo: a round green owl with seven animated states (see globals.css). */
 export default function CoachMascot({ state, size = 96 }: { state: MascotState; size?: number }) {
   const happy = state === "happy" || state === "celebrating";
   const oops = state === "oops";
@@ -61,7 +61,9 @@ export default function CoachMascot({ state, size = 96 }: { state: MascotState; 
         {/* beak */}
         <path d="M53 62 L67 62 L60 73 Z" fill="#ff9600" />
         {/* mouth */}
-        {happy ? (
+        {state === "speaking" ? (
+          <ellipse className="mascot-mouth" cx="60" cy="81" rx="8" ry="6" fill="#e11d48" />
+        ) : happy ? (
           <path d="M48 78 Q60 94 72 78 Z" fill="#e11d48" />
         ) : oops ? (
           <path d="M51 85 Q60 77 69 85" stroke="#1e293b" strokeWidth="3" fill="none" strokeLinecap="round" />
@@ -72,6 +74,20 @@ export default function CoachMascot({ state, size = 96 }: { state: MascotState; 
         <circle cx="30" cy="68" r="5" fill="#ff7a8a" opacity="0.45" />
         <circle cx="90" cy="68" r="5" fill="#ff7a8a" opacity="0.45" />
       </g>
+      {state === "listening" && (
+        <g className="mascot-ears" fill="none" stroke="#0ea5e9" strokeWidth="3" strokeLinecap="round">
+          <path d="M8 40 Q2 52 8 64" />
+          <path d="M-2 34 Q-12 52 -2 70" />
+          <path d="M112 40 Q118 52 112 64" />
+          <path d="M122 34 Q132 52 122 70" />
+        </g>
+      )}
+      {state === "speaking" && (
+        <g className="mascot-notes" fontSize="14">
+          <text x="100" y="30">♪</text>
+          <text x="8" y="26">♫</text>
+        </g>
+      )}
       {state === "celebrating" && (
         <g className="mascot-stars" fontSize="16">
           <text x="4" y="22">✨</text>

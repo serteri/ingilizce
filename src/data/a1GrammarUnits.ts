@@ -1,3 +1,6 @@
+import { A1_BRIDGE } from "./a1BridgeExamples";
+import { A1_TEACH } from "./a1VocabTeach";
+
 // A1 grammar path. English-first: Turkish only appears as tiny word labels and
 // inside "TR?" hints that stay closed until the learner opens them.
 
@@ -48,7 +51,10 @@ export type VocabItem = {
   kind: "word" | "adjective" | "adverb" | "preposition" | "phrase";
   /** At most three Turkish words. */
   tr: string;
-  examples: string[];
+  /** Stressed syllable follows ˈ. */
+  ipa: string;
+  /** 2–3 natural sentences; the Turkish line stays behind "TR?". */
+  examples: { en: string; tr: string }[];
 };
 
 export type A1Question =
@@ -176,7 +182,17 @@ const v = (
   kind: VocabItem["kind"],
   tr: string,
   examples: string[],
-): VocabItem => ({ icon, word, kind, tr, examples });
+): VocabItem => {
+  const t = A1_TEACH[word];
+  return {
+    icon,
+    word,
+    kind,
+    tr,
+    ipa: t?.ipa ?? "",
+    examples: t ? t.ex.map(([en, trl]) => ({ en, tr: trl })) : examples.map((en) => ({ en, tr: "" })),
+  };
+};
 
 const BASE: Omit<A1Unit, "transform" | "replies">[] = [
   {
@@ -1042,4 +1058,8 @@ const EXTRAS: Record<string, Pick<A1Unit, "transform" | "replies">> = {
   },
 };
 
-export const A1_UNITS: A1Unit[] = BASE.map((u) => ({ ...u, ...EXTRAS[u.id] }));
+export const A1_UNITS: A1Unit[] = BASE.map((u) => ({
+  ...u,
+  ...EXTRAS[u.id],
+  examples: [...u.examples, ...(A1_BRIDGE[u.id] ?? [])],
+}));

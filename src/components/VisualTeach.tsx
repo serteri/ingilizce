@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Tone, Visual } from "@/data/a1GrammarUnits";
 import { speakLines } from "@/lib/speech";
 import SpeakButton from "./SpeakButton";
@@ -18,8 +18,13 @@ const TONE: Record<Tone, string> = {
 const norm = (w: string) => w.replace(/[.,?!]/g, "").toLowerCase();
 
 /** Blocks of one sentence turn into the next: kept, moved, new and removed words. */
-function Transform({ pair }: { pair: { from: string; to: string; note: string } }) {
+function Transform({ pair, slow }: { pair: { from: string; to: string; note: string }; slow: boolean }) {
   const [done, setDone] = useState(false);
+  // Plays by itself: the blocks rest for a moment, then move one after another.
+  useEffect(() => {
+    const t = setTimeout(() => setDone(true), 650);
+    return () => clearTimeout(t);
+  }, []);
   const from = pair.from.split(" ");
   const to = pair.to.split(" ");
   const fromN = from.map(norm);
@@ -48,7 +53,7 @@ function Transform({ pair }: { pair: { from: string; to: string; note: string } 
               return (
                 <span
                   key={i}
-                  style={{ ["--d" as string]: i * 0.6 }}
+                  style={{ ["--d" as string]: i * (slow ? 1 : 0.6) }}
                   className={`${block} ${
                     kind === "new"
                       ? "anim-slot border-emerald-500 bg-emerald-100 text-emerald-900"
@@ -72,36 +77,64 @@ function Transform({ pair }: { pair: { from: string; to: string; note: string } 
         >
           {done ? "↺ Back" : "Transform ▶"}
         </button>
-        <SpeakButton text={done ? pair.to : pair.from} label="Listen" />
+        <SpeakButton text={done ? pair.to : pair.from} label="Listen" rate={slow ? 0.75 : 1} />
         {done && <span className="text-sm font-bold text-emerald-800">{pair.note}</span>}
       </div>
     </div>
   );
 }
 
-function say(text: string) {
-  speakLines([{ who: "A", text }], () => {});
+function say(text: string, rate: number) {
+  speakLines([{ who: "A", text }], () => {}, undefined, rate);
 }
 
 /** teach_visual: words fly into coloured slots, tables slide in, comparisons shake. */
 export default function VisualTeach({ visual }: { visual: Visual }) {
   const [row, setRow] = useState(0);
   const [replay, setReplay] = useState(0);
+  const [slow, setSlow] = useState(false);
+  const rate = slow ? 0.75 : 1;
 
   return (
     <div className="space-y-3">
       <p className="text-sm font-extrabold uppercase tracking-wide text-sky-700">{visual.title}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setReplay(replay + 1)}
+          className="rounded-full border-b-4 border-emerald-700 bg-emerald-500 px-3 py-1 text-sm font-extrabold text-white active:translate-y-0.5 active:border-b-0"
+        >
+          ▶ Animasyonu Tekrar Oynat
+        </button>
+        <span role="group" aria-label="Speech speed" className="inline-flex overflow-hidden rounded-full border-2 border-slate-300 text-xs font-extrabold">
+          {[
+            { label: "Normal 1.0x", slow: false },
+            { label: "Slow 0.75x", slow: true },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-pressed={slow === o.slow}
+              onClick={() => setSlow(o.slow)}
+              className={`px-2.5 py-1 ${slow === o.slow ? "bg-sky-500 text-white" : "bg-white text-slate-600 hover:bg-slate-100"}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </span>
+      </div>
+      <div key={replay} className="space-y-3">
 
       {visual.kind === "slots" && (
         <div className="space-y-3">
-          <div key={`${row}-${replay}`} className="flex flex-wrap gap-2">
+          <div key={row} className="flex flex-wrap gap-2">
             {visual.slots.map((s, i) => (
               <div key={s.label} className="flex min-w-[5.5rem] flex-1 flex-col gap-1">
                 <span className="text-[10px] font-bold uppercase text-slate-500">{s.label}</span>
                 <span className="flex min-h-[3rem] items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-1">
                   <button
                     type="button"
-                    onClick={() => say(visual.rows[row][i])}
+                    onClick={() => say(visual.rows[row][i], rate)}
                     style={{ ["--d" as string]: i }}
                     className={`anim-slot w-full rounded-lg border-b-4 border-2 px-2 py-1.5 text-sm font-bold ${TONE[s.tone]}`}
                   >
@@ -112,14 +145,7 @@ export default function VisualTeach({ visual }: { visual: Visual }) {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <SpeakButton text={visual.rows[row].join(" ")} label="Play" />
-            <button
-              type="button"
-              onClick={() => setReplay(replay + 1)}
-              className="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-700 hover:bg-slate-300"
-            >
-              ↻ Again
-            </button>
+            <SpeakButton text={visual.rows[row].join(" ")} label="Play" rate={rate} />
             {visual.rows.length > 1 && (
               <button
                 type="button"
@@ -136,7 +162,7 @@ export default function VisualTeach({ visual }: { visual: Visual }) {
       {visual.kind === "transform" && (
         <div className="space-y-3">
           <div key={row}>
-            <Transform pair={visual.pairs[row]} />
+            <Transform pair={visual.pairs[row]} slow={slow} />
           </div>
           {visual.pairs.length > 1 && (
             <button
@@ -156,7 +182,7 @@ export default function VisualTeach({ visual }: { visual: Visual }) {
             <li key={r.left + r.right} style={{ ["--d" as string]: i }} className="anim-row">
               <button
                 type="button"
-                onClick={() => say(r.say)}
+                onClick={() => say(r.say, rate)}
                 className="w-full rounded-xl border-2 border-b-4 border-slate-300 bg-white px-3 py-2 text-left hover:border-sky-400 active:translate-y-0.5"
               >
                 <span className="flex items-center justify-between gap-3">
@@ -202,7 +228,7 @@ export default function VisualTeach({ visual }: { visual: Visual }) {
                     type="button"
                     key={t}
                     disabled={wrong}
-                    onClick={() => say(t)}
+                    onClick={() => say(t, rate)}
                     style={{ ["--d" as string]: i }}
                     className={`anim-row block w-full rounded-lg bg-white px-2 py-1.5 text-left text-sm font-semibold shadow-sm ${
                       wrong ? "text-rose-700 line-through" : "hover:bg-sky-50"
@@ -217,6 +243,7 @@ export default function VisualTeach({ visual }: { visual: Visual }) {
         </div>
       )}
 
+      </div>
       <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">💡 {visual.tip}</p>
       <TrHint text={visual.tr} />
     </div>

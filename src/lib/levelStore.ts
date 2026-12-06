@@ -69,6 +69,15 @@ export function setLevel(level: Level) {
   emit();
 }
 
+/**
+ * TODO: temporary instant unlock. The real lock rule (exam / path progress)
+ * will be wired back in later; until then every level opens at once.
+ */
+export function unlockAllLevels() {
+  put(PROGRESS, JSON.stringify({ ...progress(), max: LEVELS[LEVELS.length - 1], failedAt: 0 }));
+  emit();
+}
+
 export const examActions = {
   /** Opens exactly one level above the current ceiling and moves there. */
   pass() {

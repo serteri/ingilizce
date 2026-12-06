@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "audit:a1": "tsx scripts/audit-a1.ts",
     "guide:index": "tsx scripts/build-guide-index.ts"
   },
   "dependencies": {
