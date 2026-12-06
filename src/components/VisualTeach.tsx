@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Tone, Visual } from "@/data/a1GrammarUnits";
+import type { A1Mistake, Tone, Visual } from "@/data/a1GrammarUnits";
 import { speakLines } from "@/lib/speech";
 import SpeakButton from "./SpeakButton";
 import TrHint from "./TrHint";
@@ -81,6 +81,39 @@ function Transform({ pair, slow }: { pair: { from: string; to: string; note: str
         {done && <span className="text-sm font-bold text-emerald-800">{pair.note}</span>}
       </div>
     </div>
+  );
+}
+
+/** ✓ Natural vs ✗ Common mistake: the faulty sentence turns into the natural one, block by block. */
+export function MistakeMotion({ mistakes }: { mistakes: A1Mistake[] }) {
+  const [i, setI] = useState(0);
+  const m = mistakes[i];
+  return (
+    <section aria-label="Natural versus common mistake" className="space-y-3 rounded-2xl border-2 border-b-4 border-amber-200 bg-amber-50 p-4">
+      <p className="text-sm font-extrabold uppercase tracking-wide text-amber-800">✓ Natural vs. ✗ Common Mistake</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <p className="rounded-xl border-2 border-rose-300 bg-rose-50 px-3 py-2 font-bold text-rose-700 line-through">✗ {m.wrong}</p>
+        <p className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 px-3 py-2 font-bold text-emerald-800">
+          <span>✓ {m.right}</span>
+          <SpeakButton text={m.right} />
+        </p>
+      </div>
+      <div key={i}>
+        <Transform pair={{ from: m.wrong, to: m.right, note: m.why }} slow={false} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <TrHint text={m.whyTr} />
+        {mistakes.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setI((i + 1) % mistakes.length)}
+            className="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-700 hover:bg-slate-300"
+          >
+            Next mistake ▶ ({i + 1}/{mistakes.length})
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

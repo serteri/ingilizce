@@ -28,7 +28,7 @@ export function Highlight({ text, target }: { text: string; target: string }) {
  * teach_word: word, IPA, a three-word Turkish label and 2–3 natural sentences.
  * The card opens by itself after a moment; tapping it opens or closes it.
  */
-export function WordCard({ item }: { item: VocabItem }) {
+export function WordCard({ item, bonus = false, onSwap }: { item: VocabItem; bonus?: boolean; onSwap?: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setOpen(true), 650);
@@ -36,7 +36,18 @@ export function WordCard({ item }: { item: VocabItem }) {
   }, []);
   return (
     <div className="space-y-3">
-      <p className="text-sm font-extrabold uppercase tracking-wide text-sky-700">New word</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-extrabold uppercase tracking-wide text-sky-700">{bonus ? "New word · bonus" : "New word"}</p>
+        {onSwap && (
+          <button
+            type="button"
+            onClick={onSwap}
+            className="rounded-full border-b-4 border-amber-600 bg-amber-400 px-3 py-1 text-xs font-extrabold text-white active:translate-y-0.5 active:border-b-0"
+          >
+            🔄 Yeni Kelime Seti
+          </button>
+        )}
+      </div>
       <div className="rounded-3xl border-2 border-b-4 border-violet-200 bg-white p-4">
         <button
           type="button"

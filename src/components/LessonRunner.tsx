@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { A1Example, A1Mistake, A1Question, A1Unit, VocabItem, Visual } from "@/data/a1GrammarUnits";
-import { A1_BRIDGE_N1 } from "@/data/a1BridgeExamples";
+import { mistakesOf, type A1Example, type A1Mistake, type A1Question, type A1Unit, type Concept, type VocabItem } from "@/data/a1GrammarUnits";
+import { takeUnseen } from "@/lib/seenStore";
 import { normalize } from "@/lib/answers";
 import { gameActions } from "@/lib/gameStore";
 import { setSoundEnabled, soundEnabled, playCorrect, playWin, playWrong } from "@/lib/soundFx";
@@ -10,16 +10,21 @@ import { speakLines, stopSpeech, useActivity } from "@/lib/speech";
 import CoachMascot, { type MascotState } from "./CoachMascot";
 import SpeakButton from "./SpeakButton";
 import TrHint from "./TrHint";
+import ConceptCard from "./ConceptCard";
 import { PronounceStep, WordCard } from "./TeachSteps";
-import VisualTeach from "./VisualTeach";
 
 /**
  * Every node runs in this order: teach_concept → teach_word → pronounce → q (practice).
  * Practice only asks what was just taught; the mastery node (all "q") re-checks it.
  */
 export type Step =
-  | { type: "teach_concept"; visual: Visual }
-  | { type: "teach_word"; item: VocabItem }
+  | { type: "teach_concept"; concept: Concept; poolKey: string }
+  | {
+      type: "teach_word";
+      item: VocabItem;
+      /** Bonus words come from the unit's wider pool and can be swapped for new ones. */
+      swap?: { key: string; pool: VocabItem[] };
+    }
   | { type: "pronounce"; text: string; ipa?: string; more?: A1Example[] }
   | { type: "q"; q: A1Question; repeat?: boolean };
 
@@ -51,69 +56,64 @@ const spot = (m: A1Mistake): Step =>
     whyTr: m.whyTr,
   });
 
-const concept = (visual: Visual): Step => ({ type: "teach_concept", visual });
+const conceptStep = (c: Concept, poolKey: string): Step => ({ type: "teach_concept", concept: c, poolKey });
 const word = (item: VocabItem): Step => ({ type: "teach_word", item });
 const say = (text: string, ipa?: string, more?: A1Example[]): Step => ({ type: "pronounce", text, ipa, more });
 
-/** "Natural or not?" shown as two columns, built from the unit's mistake cases. */
-function mistakeVisual(list: A1Mistake[]): Visual {
-  return {
-    kind: "compare",
-    title: "Natural or common mistake?",
-    leftTitle: "✓ Natural",
-    rightTitle: "✗ Common mistake",
-    left: list.map((m) => m.right),
-    right: list.map((m) => m.wrong),
-    mode: "wrong",
-    tip: list[0].why,
-    tr: list.map((m) => m.whyTr).join(" "),
-  };
+/** Two bonus words per node from the wider pool (6-11), new ones on every visit. */
+function bonusWords(u: A1Unit, node: 1 | 2): Step[] {
+  const pool = u.vocab.slice(6);
+  const key = `${u.id}:words`;
+  return takeUnseen(key, pool.map((x) => x.word), 2).map((w) => ({
+    type: "teach_word" as const,
+    item: pool.find((x) => x.word === w)!,
+    swap: { key: `${key}:${node}`, pool },
+  }));
 }
 
 /**
- * Node 1 "Discover": the animated rule, the blocks that transform, a natural-vs-mistake
- * look, three new words and sentences to say. Then six practice questions.
+ * Node 1 "Discover": the rule card, animated blocks, a typical mistake and six example
+ * sentences; three fixed words plus two bonus words; sentences to say. Then six questions.
  */
 export function discoverSteps(u: A1Unit): Step[] {
   const Q = u.questions;
-  const ex = u.examples;
+  const m = mistakesOf(u);
+  const c = u.concepts[0];
   return [
-    concept(u.visuals[0]),
-    concept(u.transform),
-    concept(mistakeVisual([u.mistakes[0]])),
+    conceptStep(c, `${u.id}:c0`),
     ...u.vocab.slice(0, 3).map(word),
+    ...bonusWords(u, 1),
     say(u.vocab[0].word, u.vocab[0].ipa),
-    say(ex[0].en, undefined, [...ex.slice(1, 3), ...(A1_BRIDGE_N1[u.id] ?? [])]),
+    say(c.pool[0].en, undefined, c.pool.slice(1, 3)),
     q(Q[0]),
     q(Q[2]),
     q(Q[5]),
     q(u.replies[0]),
-    spot(u.mistakes[0]),
+    spot(m[0]),
     q(Q[7]),
   ];
 }
 
 /**
- * Node 2 "Build & Say": more patterns, the other mistakes, three more words, sentences to
- * say. Then practice with building, filling, a mini-dialogue and fixing mistakes.
+ * Node 2 "Build & Say": the second idea with its mistakes, three more fixed words plus
+ * two bonus words, sentences to say. Then practice with fill, build, a dialogue and repairs.
  */
 export function practiceSteps(u: A1Unit): Step[] {
   const Q = u.questions;
-  const ex = u.examples;
-  const extra = u.visuals.slice(2).map(concept);
+  const m = mistakesOf(u);
+  const c = u.concepts[1];
   return [
-    concept(u.visuals[1]),
-    ...extra,
-    concept(mistakeVisual([u.mistakes[1], u.mistakes[2]])),
-    ...u.vocab.slice(3).map(word),
+    conceptStep(c, `${u.id}:c1`),
+    ...u.vocab.slice(3, 6).map(word),
+    ...bonusWords(u, 2),
     say(u.vocab[3].word, u.vocab[3].ipa),
-    say(ex[4].en, undefined, ex.slice(5)),
+    say(c.pool[0].en, undefined, c.pool.slice(1, 3)),
     q(Q[6]),
     q(Q[8]),
-    spot(u.mistakes[1]),
+    spot(m[1]),
     q(u.replies[1]),
-    ...(extra.length ? [] : [q(Q[9])]),
-    spot(u.mistakes[2]),
+    q(Q[9]),
+    spot(m[2]),
   ];
 }
 
@@ -126,7 +126,7 @@ export function masterySteps(u: A1Unit, seed: number): Step[] {
   const pickOf = <T,>(list: T[], k: number) => shuffled(list, seed + k)[0];
   const extras = shuffled([Q[10], Q[13], Q[1], Q[3], Q[4]], seed + 3).slice(0, 2);
   return shuffled(
-    [q(Q[11]), q(Q[12]), q(pickOf(u.replies, 1)), spot(pickOf(u.mistakes, 2)), ...extras.map(q)],
+    [q(Q[11]), q(Q[12]), q(pickOf(u.replies, 1)), spot(pickOf(mistakesOf(u), 2)), ...extras.map(q)],
     seed + 7,
   );
 }
@@ -641,8 +641,26 @@ export default function LessonRunner({
       </div>
 
       <div key={`${at}-${step.type}`} className="step-enter space-y-4">
-        {step.type === "teach_concept" && <VisualTeach key={at} visual={step.visual} />}
-        {step.type === "teach_word" && <WordCard key={at} item={step.item} />}
+        {step.type === "teach_concept" && <ConceptCard key={at} concept={step.concept} poolKey={step.poolKey} />}
+        {step.type === "teach_word" && (
+          <WordCard
+            key={`${at}-${step.item.word}`}
+            item={step.item}
+            bonus={!!step.swap}
+            onSwap={
+              step.swap
+                ? () => {
+                    const { key, pool } = step.swap!;
+                    const shown = steps.filter((x) => x.type === "teach_word").map((x) => (x as { item: VocabItem }).item.word);
+                    const [w] = takeUnseen(key, pool.map((x) => x.word), 1, shown);
+                    const next = pool.find((x) => x.word === w);
+                    if (!next) return;
+                    setSteps(steps.map((x, i) => (i === at ? { ...step, item: next } : x)));
+                  }
+                : undefined
+            }
+          />
+        )}
         {step.type === "pronounce" && (
           <PronounceStep
             key={at}
