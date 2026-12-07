@@ -15,6 +15,15 @@ import { MASTERY, PRACTICE, type S } from "./seedSentences";
 type Level = "A1" | "A2" | "B1" | "B2" | "C1";
 type Category = "word" | "adjective" | "adverb" | "preposition" | "verb_pattern" | "idiom";
 
+// `prisma db seed` runs this file directly, so load .env files like Next.js does.
+for (const file of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    /* file missing: fine */
+  }
+}
+
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is not set. Point it at the Neon database first.");
   process.exit(1);
