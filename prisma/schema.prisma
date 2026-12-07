@@ -1,0 +1,112 @@
+// Dynamic curriculum + repeat prevention. Database: Neon PostgreSQL.
+// Run `npx prisma db push` (or migrate) once DATABASE_URL points at the Neon database.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Level {
+  A1
+  A2
+  B1
+  B2
+  C1
+}
+
+enum VocabCategory {
+  word
+  adjective
+  adverb
+  preposition
+  verb_pattern
+  idiom
+}
+
+enum ContentSource {
+  guide
+  curated
+}
+
+enum SentenceRole {
+  TEACH
+  PRACTICE
+  MASTERY
+}
+
+enum SeenType {
+  vocab
+  sentence
+}
+
+model VocabItem {
+  id        Int           @id @default(autoincrement())
+  term      String
+  level     Level
+  category  VocabCategory
+  ipa       String        @default("")
+  meaningTr String        @default("")
+  /// Unit this word is taught in (curated A1 words); guide words have none.
+  unitSlug  String?
+  source    ContentSource
+  /// false hides odd or broken records without deleting them.
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+
+  sentences ExampleSentence[]
+
+  @@unique([term, category, level])
+  @@index([level, category, isActive])
+  @@index([unitSlug])
+}
+
+model ExampleSentence {
+  id          Int          @id @default(autoincrement())
+  level       Level
+  unitSlug    String?
+  vocabItemId Int?
+  role        SentenceRole
+  textEn      String
+  textTr      String       @default("")
+  /// e.g. adverb, preposition, svompt, be_verb
+  focusTag    String       @default("")
+  createdAt   DateTime     @default(now())
+
+  vocabItem VocabItem? @relation(fields: [vocabItemId], references: [id], onDelete: SetNull)
+
+  /// The same English sentence can only exist once, so a sentence belongs to one role.
+  @@unique([textEn])
+  @@index([level, unitSlug, role])
+  @@index([vocabItemId])
+}
+
+model GrammarUnit {
+  id        Int    @id @default(autoincrement())
+  level     Level
+  order     Int
+  slug      String @unique
+  title     String
+  summaryEn String @default("")
+  summaryTr String @default("")
+  rulesJson Json
+
+  @@index([level, order])
+}
+
+model UserSeenItem {
+  id         Int      @id @default(autoincrement())
+  /// Anonymous device id for now; a real user id can replace it later.
+  userId     String
+  itemType   SeenType
+  itemId     Int
+  seenCount  Int      @default(0)
+  lastSeenAt DateTime @default(now())
+  mastered   Boolean  @default(false)
+
+  @@unique([userId, itemType, itemId])
+  @@index([userId, itemType])
+}

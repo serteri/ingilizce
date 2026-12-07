@@ -48,3 +48,4 @@ __pycache__/
 
 # local reference books (copyrighted, never committed)
 /guide/
+/src/generated/
