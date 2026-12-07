@@ -32,7 +32,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: proc
 
 // Too childish for the adult A1 path: kept in the table but switched off.
 const CHILDISH = new Set(
-  "red blue green yellow pink purple orange black white brown grey gray cat dog bird fish cow horse pig sheep duck rabbit mouse puppy kitten toy ball doll teddy football apple banana orange candy sweet balloon crayon".split(" "),
+  "red blue green yellow pink purple orange black white brown grey gray cat dog bird fish cow horse pig sheep duck rabbit mouse puppy kitten toy ball doll teddy football apple banana orange candy sweet balloon crayon bear lion tiger elephant monkey snake frog goose bunny teddy kite swing slide playground cartoon doll robot ghost monster fairy princess pencil eraser sandbox lollipop cookie biscuit pony".split(" "),
 );
 
 const TAGS: Record<string, [string, string]> = {

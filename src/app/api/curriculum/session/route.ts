@@ -8,8 +8,9 @@ const clampInt = (v: string | null, def: number, min: number, max: number) => {
 };
 
 /**
- * GET ?level=A1&unit=1&role=TEACH|PRACTICE|MASTERY&clientId=...[&sentences=6&vocab=6]
- * Returns items this device has not seen yet first. The role filter is strict: a TEACH
+ * GET ?level=A1&unit=1&role=TEACH|PRACTICE|MASTERY&clientId=...[&sentences=6&vocab=6&source=curated|guide]
+ * Lesson sessions use curated words only (default), so nothing untaught is ever asked.
+ * source=guide returns the level's guide words instead, for browsing and review. Returns items this device has not seen yet first. The role filter is strict: a TEACH
  * sentence never comes back for MASTERY. Nothing is marked as seen here; POST /seen does that.
  */
 export async function GET(request: Request) {
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
   if (!Number.isInteger(order) || order < 1) return Response.json({ error: "unit must be a positive integer" }, { status: 400 });
   const wantSentences = clampInt(q.get("sentences"), 6, 1, 30);
   const wantVocab = clampInt(q.get("vocab"), 6, 0, 30);
+  const guide = q.get("source") === "guide";
 
   try {
     const prisma = db();
@@ -33,8 +35,12 @@ export async function GET(request: Request) {
 
     const [sentencePool, unitVocab, levelVocab, seenRows] = await Promise.all([
       prisma.exampleSentence.findMany({ where: { level, unitSlug: unit.slug, role } }),
-      prisma.vocabItem.findMany({ where: { level, unitSlug: unit.slug, isActive: true, category: { in: [...CATEGORIES] } } }),
-      prisma.vocabItem.findMany({ where: { level, unitSlug: null, isActive: true, category: { in: [...CATEGORIES] } }, take: 4000 }),
+      guide
+        ? Promise.resolve([])
+        : prisma.vocabItem.findMany({ where: { level, unitSlug: unit.slug, source: "curated", isActive: true, category: { in: [...CATEGORIES] } } }),
+      guide
+        ? prisma.vocabItem.findMany({ where: { level, source: "guide", isActive: true, category: { in: [...CATEGORIES] } }, take: 4000 })
+        : Promise.resolve([]),
       prisma.userSeenItem.findMany({ where: { userId: clientId } }),
     ]);
     const seen = (type: "vocab" | "sentence") =>

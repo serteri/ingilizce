@@ -49,3 +49,6 @@ __pycache__/
 # local reference books (copyrighted, never committed)
 /guide/
 /src/generated/
+
+guide-a1-review.txt
+guide-a1-hide.txt

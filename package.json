@@ -11,7 +11,8 @@
     "guide:index": "tsx scripts/build-guide-index.ts",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:review": "tsx scripts/review-guide-a1.ts"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.26",
