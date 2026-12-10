@@ -27,6 +27,9 @@ export async function GET(request: Request) {
   const wantSentences = clampInt(q.get("sentences"), 6, 1, 30);
   const wantVocab = clampInt(q.get("vocab"), 6, 0, 30);
   const guide = q.get("source") === "guide";
+  const tag = q.get("tag");
+  const exclude = new Set((q.get("exclude") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0));
+  const withSpiral = q.get("spiral") === "1";
 
   try {
     const prisma = db();
@@ -47,7 +50,10 @@ export async function GET(request: Request) {
       new Map<number, Seen>(seenRows.filter((r) => r.itemType === type).map((r) => [r.itemId, r]));
     const seenVocab = seen("vocab");
 
-    const s = freshFirst(sentencePool, seen("sentence"));
+    const s = freshFirst(
+      sentencePool.filter((x) => !exclude.has(x.id) && (!tag || x.focusTag === tag)),
+      seen("sentence"),
+    );
     const sentences = s.ordered.slice(0, wantSentences);
 
     // Balanced mix: categories take turns in a random order, and every unseen word (unit words
@@ -75,8 +81,15 @@ export async function GET(request: Request) {
       }
     }
 
+    // Example sentences of each word (TEACH sentences that belong to it).
+    const examplesOf = new Map<number, { en: string; tr: string }[]>();
+    if (vocab.length) {
+      const ex = await prisma.exampleSentence.findMany({ where: { vocabItemId: { in: vocab.map((v) => v.id) }, role: "TEACH" } });
+      for (const e of shuffle(ex)) examplesOf.set(e.vocabItemId!, [...(examplesOf.get(e.vocabItemId!) ?? []), { en: e.textEn, tr: e.textTr }]);
+    }
+
     return Response.json({
-      unit: { slug: unit.slug, order: unit.order, title: unit.title },
+      unit: { slug: unit.slug, order: unit.order, title: unit.title, ...(withSpiral ? { spiral: unit.spiralJson } : {}) },
       role,
       sentences: sentences.map((x) => ({
         id: x.id,
@@ -93,6 +106,7 @@ export async function GET(request: Request) {
         ipa: v.ipa,
         meaningTr: v.meaningTr,
         source: v.source,
+        examples: (examplesOf.get(v.id) ?? []).slice(0, 3),
         seen: (seenVocab.get(v.id)?.seenCount ?? 0) > 0,
       })),
       pool: { sentences: sentencePool.length, unseenSentences: s.freshCount },

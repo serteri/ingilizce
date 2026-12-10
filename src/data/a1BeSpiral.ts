@@ -18,6 +18,9 @@ const spotQ = (wrong: string, answer: string, why: string, whyTr: string): A1Que
 
 const iAm: MicroRule = {
   id: "be-i-am",
+  focusTag: "be_i",
+  logicEn:
+    "In Turkish, \"Ben öğretmenim\" has no separate verb: the ending -im does the job. English has no such ending. It uses a separate word instead: am. So an English sentence is built from three parts: who (I) + am + what or how. \"I am ready\" means \"Ben hazırım\". With I you always use am; there is no other choice. When people speak, I am becomes I'm. The two forms mean exactly the same.",
   titleEn: "I am / I'm",
   logicTr:
     "Türkçede “Ben öğretmenim” derken fiil yoktur; “-im” eki işi yapar. İngilizcede ek yok, onun yerine ayrı bir kelime vardır: am. " +
@@ -40,7 +43,7 @@ const iAm: MicroRule = {
     "Üç blok: kim + am + ne.",
   ),
   examples: [
-    { en: "I am a software developer.", tr: "Ben bir yazılım geliştiricisiyim." },
+    { en: "I am a project manager.", tr: "Ben bir proje yöneticisiyim." },
     { en: "I'm ready for the meeting.", tr: "Toplantıya hazırım." },
     { en: "I'm at the airport.", tr: "Havalimanındayım." },
     { en: "I'm sorry, I'm late.", tr: "Üzgünüm, geç kaldım." },
@@ -55,6 +58,9 @@ const iAm: MicroRule = {
 
 const heSheIt: MicroRule = {
   id: "be-he-she-it",
+  focusTag: "be_3sg",
+  logicEn:
+    "In Turkish, one word, \"o\", covers everybody: a man, a woman, a thing. English splits it into three: he (a man), she (a woman) and it (a thing, an animal or a situation). All three use the same verb: is. \"He is busy\", \"She is busy\", \"It is busy\". The short forms are he's, she's, it's. In this step we use is only for ONE person or ONE thing.",
   titleEn: "he / she / it + is",
   logicTr:
     "Türkçede “o” kelimesi her şeyi anlatır: erkek, kadın, nesne. İngilizce bunu üçe ayırır: he (erkek), she (kadın), it (nesne, hayvan, durum). " +
@@ -92,6 +98,9 @@ const heSheIt: MicroRule = {
 
 const youWeThey: MicroRule = {
   id: "be-you-we-they",
+  focusTag: "be_pl",
+  logicEn:
+    "Three more subjects: you, we and they. All three use the same verb: are. \"You are ready\" means \"Sen hazırsın\". \"We are late\" means \"Biz geç kaldık\". \"They are at the airport\" means \"Onlar havalimanında\". Short forms: you're, we're, they're. A simple memory rule: I → am, he / she / it → is, everybody else → are.",
   titleEn: "you / we / they + are",
   logicTr:
     "Üç kelime daha var: you (sen / siz), we (biz), they (onlar). Bunların üçü için de aynı kelime kullanılır: are. " +
@@ -129,6 +138,9 @@ const youWeThey: MicroRule = {
 
 const shortForms: MicroRule = {
   id: "be-short-forms",
+  focusTag: "be_short",
+  logicEn:
+    "When people speak English they join am, is and are to the word before. The mark of the join is an apostrophe ('). I am → I'm, you are → you're, he is → he's, she is → she's, it is → it's, we are → we're, they are → they're. The meaning does not change; it just sounds faster and more natural. In writing, never forget the apostrophe: \"were\" is a different word, \"we're\" is the one you want.",
   titleEn: "Short forms: I'm, you're, he's, we're",
   logicTr:
     "Konuşurken İngilizce konuşanlar am, is, are kelimelerini öndeki kelimeyle birleştirir. Bu birleşmenin işareti kesme işaretidir ('). " +
@@ -172,7 +184,7 @@ export const BE_SPIRAL: SpiralNode[] = [
         ],
       },
     ],
-    words: [0, 1, 2],
+    words: ["nervous", "ready", "late"],
     review: [bd("Ben geç kaldım.", "I am late.", "I + am + late.", "Kim + am + nasıl.", ["is", "are"])],
     fix: [{ wrong: "I nervous today.", right: "I am nervous today.", why: "Do not forget am.", whyTr: "am'ı unutma." }],
     pronounce: [{ text: "I'm ready.", ipa: "aɪm ˈrɛdi" }],
@@ -209,7 +221,7 @@ export const BE_SPIRAL: SpiralNode[] = [
         ],
       },
     ],
-    words: [3, 5, 10],
+    words: ["free", "at work", "in a meeting"],
     review: [
       ch("Choose the correct sentence.", "I am free today.", ["I is free today.", "I are free today.", "I free today."], WHY, WHY_TR),
       bd("O hazır.", "She is ready.", "She + is + ready.", "Kim + is + nasıl.", ["am", "are"]),
@@ -256,7 +268,7 @@ export const BE_SPIRAL: SpiralNode[] = [
         ],
       },
     ],
-    words: [4, 11, 9],
+    words: ["on time", "sorry", "at the airport"],
     review: [
       fl("I ___ sorry.", "am", "I → am.", "I → am.", ["'m"]),
       ch("He ___ on time.", "is", ["am", "are", "be"], WHY, WHY_TR),

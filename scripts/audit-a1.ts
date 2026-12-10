@@ -4,7 +4,7 @@
  * Run: npx tsx scripts/audit-a1.ts
  */
 import { discoverSteps, masterySteps, practiceSteps, type Step } from "../src/components/LessonRunner";
-import { PRACTICE, MASTERY } from "../prisma/seedSentences";
+import { PRACTICE, MASTERY, PRACTICE_EXTRA, MASTERY_EXTRA, TEACH } from "../prisma/seedSentences";
 import { A1_UNITS, mistakesOf, type A1Question, type A1Unit, type Visual } from "../src/data/a1GrammarUnits";
 
 const BASIC = new Set(
@@ -126,7 +126,11 @@ for (const u of A1_UNITS as A1Unit[]) {
       if (m.rule.logicTr.length < 200) fail(`${m.rule.id}: from-zero logic is too short`);
       if (m.rule.examples.length < 3 || m.rule.examples.length > 4) fail(`${m.rule.id}: needs 3-4 examples`);
     });
-    n.words.forEach((w) => learn([u.vocab[w].word, ...u.vocab[w].examples.map((e) => e.en)]));
+    n.words.forEach((w) => {
+      const it = u.vocab.find((x) => x.word === w);
+      if (!it) fail(`unknown word "${w}"`);
+      else learn([it.word, ...it.examples.map((e) => e.en)]);
+    });
     n.pronounce.forEach((p) => learn([p.text]));
     const qs = [...n.micro.flatMap((m) => m.check), ...n.review, ...n.fallback];
     for (const q of qs) {
@@ -145,16 +149,29 @@ for (const u of A1_UNITS as A1Unit[]) {
     } else if (!n.mastery) fail("no mini-dialogue");
     if (n.mastery && (n.db.count < 6 || n.db.count > 8 || n.fallback.length < 6)) fail("mastery needs 6-8 questions and 6 built-in ones");
     // The first node is only "I am".
-    if (i === 0) {
+    if (i === 0 && u.id === "a1-be") {
       const only = [...n.micro.flatMap((m) => [...textOfRule(m.rule), ...m.check.flatMap(questionText)]), ...n.review.flatMap(questionText)].join(" ");
       const hit = /\b(he|she|they|we|you|is|are)\b/i.exec(only);
       if (hit) fail(`node 1 must only teach I am / I'm (found "${hit[0]}")`);
     }
   });
   const slug = u.id;
-  const cnt = (src: Record<string, [string, string, string][]>) => new Set((src[slug] ?? []).map((x) => x[0])).size;
-  if (cnt(PRACTICE) < 24) { bad++; console.log(`${slug}: PRACTICE pool ${cnt(PRACTICE)} < 24`); }
-  if (cnt(MASTERY) < 20) { bad++; console.log(`${slug}: MASTERY pool ${cnt(MASTERY)} < 20`); }
+  const uniq = (...src: Record<string, [string, string, string][]>[]) => new Set(src.flatMap((x) => x[slug] ?? []).map((x) => x[0])).size;
+  const need = u.id === "a1-word-order" ? { t: 30, p: 28, m: 24 } : { t: 0, p: 24, m: 20 };
+  if (uniq(TEACH) < need.t) { bad++; console.log(`${slug}: TEACH pool ${uniq(TEACH)} < ${need.t}`); }
+  if (uniq(PRACTICE, PRACTICE_EXTRA) < need.p) { bad++; console.log(`${slug}: PRACTICE pool ${uniq(PRACTICE, PRACTICE_EXTRA)} < ${need.p}`); }
+  if (uniq(MASTERY, MASTERY_EXTRA) < need.m) { bad++; console.log(`${slug}: MASTERY pool ${uniq(MASTERY, MASTERY_EXTRA)} < ${need.m}`); }
+  // Every new sentence must be unique across the whole database (textEn is unique).
+  const taught = new Set(A1_UNITS.flatMap((x) => [...x.concepts.flatMap((c) => c.pool.map((e) => e.en)), ...x.vocab.flatMap((w) => w.examples.map((e) => e.en))]).map((t) => t.toLowerCase()));
+  const newOnes = [TEACH, PRACTICE_EXTRA, MASTERY_EXTRA].flatMap((r) => Object.values(r).flat().map((x) => x[0]));
+  const clash = newOnes.filter((t, i) => taught.has(t.toLowerCase()) || newOnes.indexOf(t) !== i);
+  if (clash.length && u.id === "a1-word-order") { bad++; console.log(`duplicate sentences: ${clash.join(" | ")}`); }
+  // Template sentences are forbidden everywhere in the seed pools.
+  const all = [TEACH, PRACTICE, PRACTICE_EXTRA, MASTERY, MASTERY_EXTRA].flatMap((r) => Object.values(r).flat().map((x) => x[0]));
+  const tpl = all.filter((t) => /in my notebook|use .* in a sentence|^I wrote /i.test(t));
+  if (tpl.length) { bad++; console.log(`template sentences: ${tpl.join(" | ")}`); }
+  const tags = new Set((TEACH[slug] ?? []).map((x) => x[2]));
+  for (const t of ["svo_core", "place_before_time", "time_front", "adverb_position"]) if (u.id === "a1-word-order" && !tags.has(t)) { bad++; console.log(`${slug}: no TEACH for ${t}`); }
 }
 const banned = /\b(red|blue|cat|cats|dog|dogs|football|happily|puppy|apple|garden|children)\b|at home|eat lunch|read a book/i;
 for (const u of A1_UNITS as A1Unit[]) {

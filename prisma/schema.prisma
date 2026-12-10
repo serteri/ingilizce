@@ -93,6 +93,8 @@ model GrammarUnit {
   summaryEn String @default("")
   summaryTr String @default("")
   rulesJson Json
+  /// Spiral lesson plan (micro-rules, checks, dialogues). Null = unit has no spiral plan yet.
+  spiralJson Json?
 
   @@index([level, order])
 }
@@ -109,4 +111,17 @@ model UserSeenItem {
 
   @@unique([userId, itemType, itemId])
   @@index([userId, itemType])
+}
+
+/// Where a device keeps making mistakes: drives the remedial loop.
+model UserWeakSpot {
+  id          Int      @id @default(autoincrement())
+  userId      String
+  unitSlug    String
+  focusTag    String
+  wrongCount  Int      @default(0)
+  lastWrongAt DateTime @default(now())
+
+  @@unique([userId, unitSlug, focusTag])
+  @@index([userId])
 }

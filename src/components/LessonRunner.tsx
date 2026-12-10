@@ -12,8 +12,9 @@ import SpeakButton from "./SpeakButton";
 import TrHint from "./TrHint";
 import ConceptCard from "./ConceptCard";
 import { PronounceStep, WordCard } from "./TeachSteps";
-import { InterleavedDialogue, TeachProgressive } from "./SpiralSteps";
-import { markSeen } from "@/lib/curriculumClient";
+import { InterleavedDialogue, RemedialCard, TeachProgressive } from "./SpiralSteps";
+import { fetchRemedial, markSeen, reportWeak } from "@/lib/curriculumClient";
+import { fromSentence } from "./spiralBuilder";
 
 /**
  * Every node runs in this order: teach_concept → teach_word → pronounce → q (practice).
@@ -35,7 +36,9 @@ export type Step =
     }
   | { type: "pronounce"; text: string; ipa?: string; more?: A1Example[] }
   /** `sid` is the database id of the sentence behind the question; solving it marks it as seen. */
-  | { type: "q"; q: A1Question; repeat?: boolean; sid?: number };
+  | { type: "q"; q: A1Question; repeat?: boolean; sid?: number; tag?: string }
+  /** Re-teach card for a missed focus tag, followed by 2 fresh questions of that tag. */
+  | { type: "remedial"; tag: string };
 
 export type LessonResult = { correct: number; total: number; passed: boolean; xp: number; best: number };
 
@@ -421,6 +424,7 @@ export default function LessonRunner({
   mastery = false,
   passMark = MASTERY_PASS,
   retry = false,
+  unit,
   onComplete,
   onExit,
 }: {
@@ -431,11 +435,14 @@ export default function LessonRunner({
   passMark?: number;
   /** Mastery only: a wrong answer comes back at the end (it does not change the score). */
   retry?: boolean;
+  /** Spiral units: enables the targeted remedial loop (weak spot, re-teach card, 2 fresh questions). */
+  unit?: { slug: string; level: string; order: number; rules: MicroRule[] };
   /** Called once, when the learner finishes the last step. */
   onComplete: (result: LessonResult) => void;
   onExit: () => void;
 }) {
   const [steps, setSteps] = useState(initial);
+  const [fetching, setFetching] = useState(false);
   const [size] = useState(() => initial.filter((x) => x.type === "q").length);
   const [at, setAt] = useState(0);
   const [score, setScore] = useState({ correct: 0, total: 0 });
@@ -496,11 +503,34 @@ export default function LessonRunner({
     } else {
       gameActions.wrong();
       setStreak(0);
-      if (!mastery || retry) next = [...steps, { type: "q", q: step.q, repeat: true, sid: step.sid }];
+      if (!mastery || retry) next = [...steps, { type: "q", q: step.q, repeat: true, sid: step.sid, tag: step.tag }];
+      if (unit && step.tag) {
+        reportWeak(unit.slug, step.tag);
+        // The lesson does not move on: a re-teach card and 2 fresh questions come next.
+        if (!step.repeat) next = [...next.slice(0, at + 1), { type: "remedial", tag: step.tag }, ...next.slice(at + 1)];
+      }
       setMood({ state: "oops", say: mastery ? "Almost! Keep going." : `Almost! ${step.q.why}` });
     }
     setScore(sc);
     setSteps(next);
+  }
+
+  async function loadRemedial(tag: string) {
+    if (!unit) return advance(steps);
+    setFetching(true);
+    let fresh: Step[] = [];
+    try {
+      const used = steps.flatMap((x) => (x.type === "q" && x.sid ? [x.sid] : []));
+      const list = await fetchRemedial(unit.level, unit.slug, tag, used, 2);
+      fresh = list.map((x, i) => fromSentence(x, i, list, true)).filter((x): x is Step => !!x);
+    } catch {
+      /* no database: carry on without the extra questions */
+    }
+    setFetching(false);
+    if (!fresh.length) return advance(steps);
+    stopSpeech();
+    setSteps([...steps.slice(0, at), ...fresh, ...steps.slice(at + 1)]);
+    setMood(null);
   }
 
   const shell =
@@ -557,12 +587,14 @@ export default function LessonRunner({
     );
   }
 
-  const teaching = step.type !== "q";
+  const teaching = step.type !== "q" && step.type !== "remedial";
   const base: { state: MascotState; say: string } =
     step.type === "teach_concept"
       ? { state: "teaching", say: "Watch the blocks move!" }
+      : step.type === "remedial"
+        ? { state: "teaching", say: "Let's fix that with a quick re-teach." }
       : step.type === "teach_progressive"
-        ? { state: "teaching", say: "One small rule. Click to reveal each part." }
+        ? { state: "teaching", say: "One small rule, one card at a time." }
         : step.type === "interleaved_dialogue"
           ? { state: "teaching", say: "Listen to the dialogue. Pick the right reply!" }
           : step.type === "teach_word"
@@ -664,7 +696,12 @@ export default function LessonRunner({
 
       <div key={`${at}-${step.type}`} className="step-enter space-y-4">
         {step.type === "teach_concept" && <ConceptCard key={at} concept={step.concept} poolKey={step.poolKey} />}
-        {step.type === "teach_progressive" && <TeachProgressive key={at} rule={step.rule} onContinue={() => advance(steps)} />}
+        {step.type === "teach_progressive" && (
+          <TeachProgressive key={at} rule={step.rule} onContinue={() => advance(steps)} ctx={unit ? { level: unit.level, unit: unit.order } : undefined} />
+        )}
+        {step.type === "remedial" && unit && (
+          <RemedialCard key={at} rules={unit.rules} tag={step.tag} busy={fetching} onContinue={() => void loadRemedial(step.tag)} />
+        )}
         {step.type === "interleaved_dialogue" && (
           <InterleavedDialogue key={at} dialogue={step.dialogue} onContinue={() => advance(steps)} />
         )}

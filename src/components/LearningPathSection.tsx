@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { A1_UNITS, nodeCountOf, type A1Unit } from "@/data/a1GrammarUnits";
+import { A1_UNITS, nodeCountOf, type A1Unit, type SpiralNode } from "@/data/a1GrammarUnits";
 import type { Level } from "@/data/levels";
 import { useUnlockAll } from "@/lib/unlockStore";
 import { fetchSession, SessionError, type DbSession } from "@/lib/curriculumClient";
@@ -35,6 +35,7 @@ export default function LearningPathSection({ level }: { level: Level }) {
     unit: number;
     node: number;
     steps: Step[];
+    plan?: SpiralNode[];
     offline?: boolean;
   } | null>(null);
   // Spiral units load their sentences from the database first: never a blank screen.
@@ -42,15 +43,17 @@ export default function LearningPathSection({ level }: { level: Level }) {
 
   function begin(unit: number, node: number, db: DbSession | null) {
     const u = A1_UNITS[unit];
-    const steps = u.spiral
-      ? spiralSteps(u, node, db, newSeed())
+    // The plan comes from the database; the built-in copy is only the offline safety net.
+    const plan = db?.spiral ?? u.spiral;
+    const steps = u.spiral && plan
+      ? spiralSteps(u, plan, node, db, newSeed())
       : node === 0
         ? discoverSteps(u)
         : node === 1
           ? practiceSteps(u)
           : masterySteps(u, newSeed());
     setLoading(null);
-    setActive({ unit, node, steps, offline: !!u.spiral && !db });
+    setActive({ unit, node, steps, plan: u.spiral ? (db?.spiral ?? u.spiral) : undefined, offline: !!u.spiral && !db });
   }
 
   async function start(unit: number, node: number) {
@@ -59,7 +62,7 @@ export default function LearningPathSection({ level }: { level: Level }) {
     setLoading({ unit, node });
     try {
       const role = u.spiral[node].mastery ? "MASTERY" : "PRACTICE";
-      begin(unit, node, await fetchSession("A1", u.no, role));
+      begin(unit, node, await fetchSession("A1", u.no, role, { spiral: true }));
     } catch (e) {
       // No database configured: use the built-in lessons without bothering the learner.
       if (e instanceof SessionError && e.kind === "offline") return begin(unit, node, null);
@@ -113,6 +116,11 @@ export default function LearningPathSection({ level }: { level: Level }) {
         mastery={mastery}
         passMark={unit.spiral ? passMarkOf(active.steps) : undefined}
         retry={!!unit.spiral}
+        unit={
+          active.plan
+            ? { slug: unit.id, level: "A1", order: unit.no, rules: active.plan.flatMap((n) => n.micro.map((m) => m.rule)) }
+            : undefined
+        }
         onComplete={(r: LessonResult) => {
           if (mastery) {
             if (r.passed) pathActions.completeNode(unit.id, node, r.correct);

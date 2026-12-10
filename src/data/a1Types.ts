@@ -145,7 +145,11 @@ export const nodeCountOf = (u: { spiral?: SpiralNode[] }) => u.spiral?.length ??
 export type MicroRule = {
   id: string;
   titleEn: string;
-  /** Part 1: logic from zero, Turkish bridge (several sentences, never a one-line hint). */
+  /** Focus tag of the sentences that practise this rule (also used by the remedial loop). */
+  focusTag: string;
+  /** Part 1: logic from zero in plain English (several sentences). English is the default. */
+  logicEn: string;
+  /** Full Turkish translation of part 1, behind the 🌐 toggle. */
   logicTr: string;
   /** Part 1: the same idea in short English lines. */
   summaryEn: string[];
@@ -169,8 +173,8 @@ export type SpiralNode = {
   mastery?: boolean;
   /** Micro-rules in order; each is followed by its own check questions. */
   micro: { rule: MicroRule; check: A1Question[] }[];
-  /** Indices into unit.vocab taught in this node (after the first micro-rule). */
-  words: number[];
+  /** Terms of the unit's words taught in this node (after the first micro-rule). */
+  words: string[];
   /** Spiral review of earlier nodes plus mixed review. */
   review: A1Question[];
   /** Error-correction cases. */

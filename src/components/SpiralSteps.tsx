@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MicroRule, MiniDialogue } from "@/data/a1GrammarUnits";
 import { speakLines, stopSpeech } from "@/lib/speech";
 import { playCorrect, playWrong } from "@/lib/soundFx";
+import { fetchSession, markSeen } from "@/lib/curriculumClient";
 import SpeakButton, { SpeedButtons } from "./SpeakButton";
 import TrHint from "./TrHint";
 import VisualTeach, { MistakeMotion } from "./VisualTeach";
@@ -13,83 +14,237 @@ const BTN =
 const STEP_BTN =
   "rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2 text-sm font-extrabold text-white hover:bg-sky-400 active:translate-y-0.5 active:border-b-0";
 
-const PARTS = ["Sıfırdan Mantık", "Yapı Animasyonu", "Günlük Örnekler", "Sık Yapılan Hata"];
+const PARTS = ["The logic from zero", "How the blocks fit", "Everyday examples", "Common mistake"];
 
-/** One micro-rule, four parts, revealed one click at a time (no cheat-sheet dump). */
-export function TeachProgressive({ rule, onContinue }: { rule: MicroRule; onContinue: () => void }) {
-  const [part, setPart] = useState(1);
-  const last = part >= PARTS.length;
+/** One-click translation switch. English is always the default. */
+function LangToggle({ tr, onToggle }: { tr: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={tr}
+      onClick={onToggle}
+      className="rounded-full border-2 border-slate-300 bg-white px-3 py-1 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+    >
+      {tr ? "🌐 Show English" : "🌐 Türkçeye Çevir"}
+    </button>
+  );
+}
 
+type Ex = { en: string; tr: string };
+
+/** ✗ wrong / ✓ right with the reason; English by default. */
+function MistakeBlock({ m, tr }: { m: MicroRule["mistake"]; tr: boolean }) {
   return (
     <div className="space-y-3">
-      <p className="text-xs font-extrabold uppercase tracking-wide text-violet-700">
-        Mini kural · {rule.titleEn}
-      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <p className="rounded-xl border-2 border-rose-300 bg-rose-50 px-3 py-2 font-bold text-rose-700 line-through">✗ {m.wrong}</p>
+        <p className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 px-3 py-2 font-bold text-emerald-800">
+          <span>✓ {m.right}</span>
+          <SpeakButton text={m.right} />
+        </p>
+      </div>
+      <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{tr ? m.whyTr : m.why}</p>
+    </div>
+  );
+}
+
+/**
+ * One micro-rule as four single cards (logic, structure, examples, mistake). Each card
+ * replaces the previous one: nothing stacks. English by default with a Turkish toggle.
+ * The examples card pulls fresh TEACH sentences from the database.
+ */
+export function TeachProgressive({
+  rule,
+  onContinue,
+  ctx,
+}: {
+  rule: MicroRule;
+  onContinue: () => void;
+  ctx?: { level: string; unit: number };
+}) {
+  const [part, setPart] = useState(0);
+  const [tr, setTr] = useState(false);
+  const [ex, setEx] = useState<(Ex & { id?: number })[] | null>(null);
+  const [fromDb, setFromDb] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const shown = useRef<number[]>([]);
+
+  async function loadExamples() {
+    if (!ctx) return setEx(rule.examples);
+    setBusy(true);
+    try {
+      let s = await fetchSession(ctx.level, ctx.unit, "TEACH", { tag: rule.focusTag, exclude: shown.current, sentences: 6 });
+      // Every sentence of this tag was shown: start a new round.
+      if (s.sentences.length < 4 && shown.current.length) {
+        shown.current = [];
+        s = await fetchSession(ctx.level, ctx.unit, "TEACH", { tag: rule.focusTag, sentences: 6 });
+      }
+      if (s.sentences.length >= 4) {
+        shown.current = [...shown.current, ...s.sentences.map((x) => x.id)];
+        void markSeen(s.sentences.map((x) => ({ type: "sentence" as const, id: x.id })));
+        setEx(s.sentences.map((x) => ({ id: x.id, en: x.textEn, tr: x.textTr })));
+        setFromDb(true);
+      } else {
+        setEx(rule.examples);
+        setFromDb(false);
+      }
+    } catch {
+      setEx(rule.examples);
+      setFromDb(false);
+    }
+    setBusy(false);
+  }
+
+  function go(n: number) {
+    stopSpeech();
+    setPart(n);
+    setTr(false);
+    if (n === 2 && ex === null) void loadExamples();
+  }
+
+  const last = part === PARTS.length - 1;
+  return (
+    <div className="space-y-3">
+      <p className="text-xs font-extrabold uppercase tracking-wide text-violet-700">Mini rule · {rule.titleEn}</p>
       <ol className="flex gap-1" aria-label="Parts">
         {PARTS.map((p, i) => (
-          <li
-            key={p}
-            className={`h-2 flex-1 rounded-full ${i < part ? "bg-violet-500" : "bg-slate-200"}`}
-            title={p}
-          />
+          <li key={p} className={`h-2 flex-1 rounded-full ${i <= part ? "bg-violet-500" : "bg-slate-200"}`} title={p} />
         ))}
       </ol>
 
-      <section className="anim-pop space-y-2 rounded-2xl border-2 border-b-4 border-violet-200 bg-violet-50 p-4">
-        <h3 className="text-sm font-extrabold uppercase text-violet-800">1 · {PARTS[0]}</h3>
-        <p className="text-base leading-relaxed text-slate-800">{rule.logicTr}</p>
-        <ul className="space-y-1">
-          {rule.summaryEn.map((l) => (
-            <li key={l} className="flex items-center gap-2 font-bold text-slate-800">
-              <span aria-hidden="true">👉</span>
-              <span>{l}</span>
+      <section key={part} className="step-enter space-y-3 rounded-2xl border-2 border-b-4 border-violet-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold uppercase text-violet-800">
+            {part + 1} / {PARTS.length} · {PARTS[part]}
+          </h3>
+          <LangToggle tr={tr} onToggle={() => setTr(!tr)} />
+        </div>
+
+        {part === 0 && (
+          <div className="space-y-2">
+            <p className="text-base leading-relaxed text-slate-800">{tr ? rule.logicTr : rule.logicEn}</p>
+            {!tr && (
+              <ul className="space-y-1">
+                {rule.summaryEn.map((l) => (
+                  <li key={l} className="flex items-center gap-2 font-bold text-slate-800">
+                    <span aria-hidden="true">👉</span>
+                    <span>{l}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {part === 1 && (
+          <div className="space-y-2">
+            <VisualTeach visual={rule.blocks} />
+            {tr && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">🇹🇷 {rule.blocks.tr}</p>}
+          </div>
+        )}
+
+        {part === 2 && (
+          <div className="space-y-2">
+            {ex === null || busy ? (
+              <p role="status" className="animate-pulse text-sm font-semibold text-slate-500">
+                Loading fresh examples…
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {ex.map((e, i) => (
+                  <li key={e.en} style={{ ["--d" as string]: i }} className="anim-slot flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2">
+                    <span>
+                      <span className="font-bold text-slate-800">{e.en}</span>
+                      {tr && <span className="block text-sm text-slate-600">🇹🇷 {e.tr}</span>}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <SpeakButton text={e.en} rate={1} />
+                      <SpeakButton text={e.en} rate={0.75} tone="amber" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {fromDb && !busy && (
+              <button
+                type="button"
+                onClick={() => void loadExamples()}
+                className="rounded-full border-b-4 border-emerald-700 bg-emerald-500 px-3 py-1 text-sm font-extrabold text-white active:translate-y-0.5 active:border-b-0"
+              >
+                🔄 Yeni Örnekler Getir
+              </button>
+            )}
+          </div>
+        )}
+
+        {part === 3 && (
+          <div className="space-y-3">
+            <MistakeBlock m={rule.mistake} tr={tr} />
+            <MistakeMotion mistakes={[rule.mistake]} />
+          </div>
+        )}
+      </section>
+
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          disabled={part === 0}
+          onClick={() => go(part - 1)}
+          className="rounded-2xl border-b-4 border-slate-300 bg-slate-100 px-4 py-2 text-sm font-extrabold text-slate-600 disabled:opacity-40"
+        >
+          ← Back
+        </button>
+        {last ? (
+          <button onClick={onContinue} className={BTN}>
+            Got it →
+          </button>
+        ) : (
+          <button onClick={() => go(part + 1)} className={STEP_BTN}>
+            Next: {PARTS[part + 1]} →
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Short re-teach card after a mistake. One card, English first, Turkish on a click. */
+export function RemedialCard({ rules, tag, busy, onContinue }: { rules: MicroRule[]; tag: string; busy: boolean; onContinue: () => void }) {
+  const [tr, setTr] = useState(false);
+  const rule = rules.find((r) => r.focusTag === tag);
+  return (
+    <div className="step-enter space-y-3 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-extrabold uppercase text-amber-900">🔁 Quick re-teach · {rule ? rule.titleEn : "Recap"}</h3>
+        <LangToggle tr={tr} onToggle={() => setTr(!tr)} />
+      </div>
+      {rule ? (
+        <>
+          <p className="leading-relaxed text-slate-800">{tr ? rule.logicTr : rule.logicEn}</p>
+          {!tr && (
+            <ul className="space-y-1">
+              {rule.summaryEn.map((l) => (
+                <li key={l} className="font-bold text-slate-800">👉 {l}</li>
+              ))}
+            </ul>
+          )}
+          <MistakeBlock m={rule.mistake} tr={tr} />
+        </>
+      ) : (
+        <ul className="space-y-2">
+          {rules.map((r) => (
+            <li key={r.id} className="rounded-xl bg-white px-3 py-2">
+              <p className="font-extrabold text-slate-800">{r.titleEn}</p>
+              <p className="text-sm text-slate-700">{r.summaryEn.join(" · ")}</p>
+              {tr && <p className="mt-1 text-sm text-slate-600">🇹🇷 {r.mistake.whyTr}</p>}
             </li>
           ))}
         </ul>
-      </section>
-
-      {part >= 2 && (
-        <section className="anim-pop rounded-2xl border-2 border-b-4 border-sky-200 bg-sky-50 p-4">
-          <h3 className="mb-2 text-sm font-extrabold uppercase text-sky-800">2 · {PARTS[1]}</h3>
-          <VisualTeach visual={rule.blocks} />
-        </section>
       )}
-
-      {part >= 3 && (
-        <section className="anim-pop space-y-2 rounded-2xl border-2 border-b-4 border-emerald-200 bg-emerald-50 p-4">
-          <h3 className="text-sm font-extrabold uppercase text-emerald-800">3 · {PARTS[2]}</h3>
-          <ul className="space-y-2">
-            {rule.examples.map((e, i) => (
-              <li key={e.en} style={{ ["--d" as string]: i }} className="anim-slot flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2">
-                <span className="font-bold text-slate-800">{e.en}</span>
-                <span className="flex items-center gap-2">
-                  <SpeakButton text={e.en} rate={1} />
-                  <SpeakButton text={e.en} rate={0.75} tone="amber" />
-                  <TrHint text={e.tr} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {part >= 4 && (
-        <div className="anim-pop space-y-2">
-          <h3 className="text-sm font-extrabold uppercase text-amber-800">4 · {PARTS[3]}</h3>
-          <MistakeMotion mistakes={[rule.mistake]} />
-        </div>
-      )}
-
       <div className="flex justify-end">
-        {last ? (
-          <button onClick={onContinue} className={BTN}>
-            Anladım, devam →
-          </button>
-        ) : (
-          <button onClick={() => setPart(part + 1)} className={STEP_BTN}>
-            {part + 1}. adım: {PARTS[part]} →
-          </button>
-        )}
+        <button onClick={onContinue} disabled={busy} className={`${BTN} disabled:opacity-60`}>
+          {busy ? "Finding fresh questions…" : "Try 2 new questions →"}
+        </button>
       </div>
     </div>
   );
@@ -182,7 +337,7 @@ export function InterleavedDialogue({ dialogue, onContinue }: { dialogue: MiniDi
       {stop && (
         <section className="anim-pop space-y-2 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 p-4">
           <p className="font-extrabold text-amber-900">
-            {lines[stop.before].who} cevap veriyor. Hangisi doğru? <span className="text-xs font-bold text-amber-700">(Choose the natural reply)</span>
+            Speaker {lines[stop.before].who} replies. Which reply fits? <span className="text-xs font-bold text-amber-700">(Choose the natural reply)</span>
           </p>
           <div className="grid gap-2">
             {options.map((o) => (
@@ -205,17 +360,17 @@ export function InterleavedDialogue({ dialogue, onContinue }: { dialogue: MiniDi
         </span>
         {shown === 0 && (
           <button onClick={() => playLine(0)} className={BTN}>
-            ▶ Diyaloğu başlat
+            ▶ Start the dialogue
           </button>
         )}
         {shown > 0 && !finished && !stop && !playing && (
           <button onClick={() => playLine(shown)} className={STEP_BTN}>
-            Sonraki satır ▶
+            Next line ▶
           </button>
         )}
         {finished && (
           <button onClick={onContinue} className={BTN}>
-            Devam →
+            Continue →
           </button>
         )}
       </div>

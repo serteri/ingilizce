@@ -10,7 +10,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { A1_UNITS } from "../src/data/a1GrammarUnits";
 import { TOPICS } from "../src/data/grammar";
-import { MASTERY, PRACTICE, type S } from "./seedSentences";
+import { MASTERY, MASTERY_EXTRA, PRACTICE, PRACTICE_EXTRA, TEACH, type S } from "./seedSentences";
+import { SPIRALS } from "../src/data/spirals";
 
 type Level = "A1" | "A2" | "B1" | "B2" | "C1";
 type Category = "word" | "adjective" | "adverb" | "preposition" | "verb_pattern" | "idiom";
@@ -109,13 +110,16 @@ async function main() {
       w.examples.forEach((e) => add({ level: "A1", unitSlug: u.id, vocabItemId: id, role: "TEACH", textEn: e.en, textTr: e.tr, focusTag: "vocab" }));
     }
   }
-  const extra = (role: "PRACTICE" | "MASTERY", src: Record<string, S[]>) => {
+  const extra = (role: "TEACH" | "PRACTICE" | "MASTERY", src: Record<string, S[]>) => {
     for (const [slug, list] of Object.entries(src)) {
       for (const [en, tr, tag] of list) add({ level: "A1", unitSlug: slug, vocabItemId: null, role, textEn: en, textTr: tr, focusTag: tag });
     }
   };
+  extra("TEACH", TEACH);
   extra("PRACTICE", PRACTICE);
+  extra("PRACTICE", PRACTICE_EXTRA);
   extra("MASTERY", MASTERY);
+  extra("MASTERY", MASTERY_EXTRA);
   const all = [...rows.values()];
   for (let i = 0; i < all.length; i += 200) {
     await prisma.exampleSentence.createMany({ data: all.slice(i, i + 200), skipDuplicates: true });
@@ -130,6 +134,8 @@ async function main() {
     summaryEn: u.subtitle,
     summaryTr: u.concepts[0].rule.tr,
     rulesJson: u.concepts.map((c) => ({ title: c.rule.title, points: c.rule.points, tr: c.rule.tr, mistakes: c.mistakes })) as unknown as Prisma.InputJsonValue,
+    // The live lesson plan: the engine reads it from the database (the .ts copy is the offline fallback).
+    ...(SPIRALS[u.id] ? { spiralJson: SPIRALS[u.id] as unknown as Prisma.InputJsonValue } : {}),
   }));
   const perLevel = new Map<string, number>();
   for (const t of TOPICS) {

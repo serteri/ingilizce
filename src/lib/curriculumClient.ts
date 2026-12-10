@@ -6,9 +6,18 @@
 const ID_KEY = "curriculum-client-id-v1";
 const PENDING_KEY = "curriculum-seen-pending-v1";
 
+import type { SpiralNode } from "@/data/a1Types";
+
 export type DbSentence = { id: number; textEn: string; textTr: string; focusTag: string; seen: boolean };
-export type DbVocab = { id: number; term: string };
-export type DbSession = { sentences: DbSentence[]; vocab: DbVocab[] };
+export type DbVocab = {
+  id: number;
+  term: string;
+  category: string;
+  ipa: string | null;
+  meaningTr: string | null;
+  examples: { en: string; tr: string }[];
+};
+export type DbSession = { sentences: DbSentence[]; vocab: DbVocab[]; spiral: SpiralNode[] | null };
 
 /** "offline": the database is not configured or unreachable; "error": try again may work. */
 export class SessionError extends Error {
@@ -36,14 +45,7 @@ export function clientId() {
   }
 }
 
-/** Unseen sentences first (the API orders them); `role` is strict. */
-export async function fetchSession(
-  level: string,
-  unit: number,
-  role: "TEACH" | "PRACTICE" | "MASTERY",
-  signal?: AbortSignal,
-): Promise<DbSession> {
-  const url = `/api/curriculum/session?level=${level}&unit=${unit}&role=${role}&sentences=30&vocab=30&clientId=${clientId()}`;
+async function getJson(url: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), 8000);
   signal?.addEventListener("abort", () => timeout.abort());
@@ -51,17 +53,63 @@ export async function fetchSession(
     const res = await fetch(url, { signal: timeout.signal, cache: "no-store" });
     if (res.status === 503 || res.status === 404) throw new SessionError("Database is not available.", "offline");
     if (!res.ok) throw new SessionError(`Server answered ${res.status}.`, "error");
-    const data = (await res.json()) as { sentences?: DbSentence[]; vocab?: { id: number; term: string }[] };
-    return {
-      sentences: (data.sentences ?? []).map((s) => ({ id: s.id, textEn: s.textEn, textTr: s.textTr, focusTag: s.focusTag, seen: s.seen })),
-      vocab: (data.vocab ?? []).map((x) => ({ id: x.id, term: x.term })),
-    };
+    return (await res.json()) as Record<string, unknown>;
   } catch (e) {
     if (e instanceof SessionError) throw e;
     throw new SessionError("The connection failed.", "error");
   } finally {
     clearTimeout(timer);
   }
+}
+
+const cleanSentences = (list: unknown): DbSentence[] =>
+  ((list as DbSentence[] | undefined) ?? []).map((s) => ({ id: s.id, textEn: s.textEn, textTr: s.textTr, focusTag: s.focusTag, seen: s.seen }));
+
+/**
+ * Unseen sentences first, shuffled on the server (`role` is strict). Optional `tag` keeps one
+ * focus tag, `exclude` skips ids already shown, `spiral` also returns the unit's lesson plan.
+ */
+export async function fetchSession(
+  level: string,
+  unit: number,
+  role: "TEACH" | "PRACTICE" | "MASTERY",
+  opts: { tag?: string; exclude?: number[]; sentences?: number; spiral?: boolean; signal?: AbortSignal } = {},
+): Promise<DbSession> {
+  const q = new URLSearchParams({ level, unit: String(unit), role, sentences: String(opts.sentences ?? 30), vocab: "30", clientId: clientId() });
+  if (opts.tag) q.set("tag", opts.tag);
+  if (opts.exclude?.length) q.set("exclude", opts.exclude.join(","));
+  if (opts.spiral) q.set("spiral", "1");
+  const data = await getJson(`/api/curriculum/session?${q}`, opts.signal);
+  const unitData = data.unit as { spiral?: SpiralNode[] | null } | undefined;
+  return {
+    sentences: cleanSentences(data.sentences),
+    vocab: ((data.vocab as DbVocab[] | undefined) ?? []).map((x) => ({
+      id: x.id,
+      term: x.term,
+      category: x.category,
+      ipa: x.ipa,
+      meaningTr: x.meaningTr,
+      examples: x.examples ?? [],
+    })),
+    spiral: Array.isArray(unitData?.spiral) ? unitData.spiral : null,
+  };
+}
+
+/** Two (or more) fresh questions of one focus tag for the remedial loop. */
+export async function fetchRemedial(level: string, unitSlug: string, focusTag: string, excludeIds: number[], count = 2) {
+  const q = new URLSearchParams({ level, unitSlug, focusTag, clientId: clientId(), count: String(count) });
+  if (excludeIds.length) q.set("excludeIds", excludeIds.join(","));
+  const data = await getJson(`/api/curriculum/remedial?${q}`);
+  return cleanSentences(data.sentences);
+}
+
+/** Records one more mistake on a focus tag (fire and forget). */
+export function reportWeak(unitSlug: string, focusTag: string) {
+  void fetch("/api/curriculum/weak", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ clientId: clientId(), unitSlug, focusTag }),
+  }).catch(() => {});
 }
 
 export type SeenItem = { type: "vocab" | "sentence"; id: number; mastered?: boolean };
