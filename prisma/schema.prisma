@@ -44,18 +44,23 @@ enum SeenType {
 }
 
 model VocabItem {
-  id        Int           @id @default(autoincrement())
-  term      String
-  level     Level
-  category  VocabCategory
-  ipa       String        @default("")
-  meaningTr String        @default("")
+  id         Int           @id @default(autoincrement())
+  term       String
+  level      Level
+  category   VocabCategory
+  ipa        String        @default("")
+  meaningTr  String        @default("")
   /// Unit this word is taught in (curated A1 words); guide words have none.
-  unitSlug  String?
-  source    ContentSource
+  unitSlug   String?
+  source     ContentSource
+  /// Part of speech, English meaning, a quoted example and the source file (guide words and idioms).
+  pos        String        @default("")
+  meaningEn  String        @default("")
+  example    String        @default("")
+  sourceFile String        @default("")
   /// false hides odd or broken records without deleting them.
-  isActive  Boolean       @default(true)
-  createdAt DateTime      @default(now())
+  isActive   Boolean       @default(true)
+  createdAt  DateTime      @default(now())
 
   sentences ExampleSentence[]
 
@@ -85,14 +90,14 @@ model ExampleSentence {
 }
 
 model GrammarUnit {
-  id        Int    @id @default(autoincrement())
-  level     Level
-  order     Int
-  slug      String @unique
-  title     String
-  summaryEn String @default("")
-  summaryTr String @default("")
-  rulesJson Json
+  id         Int    @id @default(autoincrement())
+  level      Level
+  order      Int
+  slug       String @unique
+  title      String
+  summaryEn  String @default("")
+  summaryTr  String @default("")
+  rulesJson  Json
   /// Spiral lesson plan (micro-rules, checks, dialogues). Null = unit has no spiral plan yet.
   spiralJson Json?
 
@@ -124,4 +129,15 @@ model UserWeakSpot {
 
   @@unique([userId, unitSlug, focusTag])
   @@index([userId])
+}
+
+/// Full text of the grammar books / notes (Vercel Blob gramer/ or local guide/), the basis of every unit explanation.
+model GrammarSourceDoc {
+  id        Int      @id @default(autoincrement())
+  filename  String   @unique
+  level     Level?
+  title     String
+  content   String   @db.Text
+  checksum  String
+  updatedAt DateTime @updatedAt
 }

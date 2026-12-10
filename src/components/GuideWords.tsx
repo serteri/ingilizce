@@ -10,7 +10,7 @@ type GuideWord = { word: string; pos: string; source: string };
 
 const STEP = 40;
 
-/** Extra words of the level, read from the lists in `guide/words`. */
+/** Extra words of the level, read from Neon (synced from the source books). */
 export default function GuideWords({ level }: { level: Level }) {
   const vocab = useVocabState();
   const [words, setWords] = useState<GuideWord[] | null>(null);
@@ -45,8 +45,8 @@ export default function GuideWords({ level }: { level: Level }) {
       </h3>
       <p className="text-xs text-slate-500">
         {builtIn
-          ? "guide/words listesi bulunamadı, bu yüzden uygulamanın kendi kelimeleri gösteriliyor. Kendi listen için yerelde `npm run guide:index` çalıştırıp çıkan src/data/guideIndex.json dosyasını commit'le."
-          : "guide/words listesinden okunur. Bu listelerde Türkçe anlam ve IPA yoktur; dinlemek için kelimeye, öğrendiğini işaretlemek için kutuya tıkla."}
+          ? "Veritabanında kaynak kelime listesi yok (`npm run db:sync-blob` çalıştır), bu yüzden uygulamanın kendi kelimeleri gösteriliyor. "
+          : "Kaynak kitaplardan (Neon veritabanı) okunur. Bu listelerde Türkçe anlam ve IPA yoktur; dinlemek için kelimeye, öğrendiğini işaretlemek için kutuya tıkla."}
       </p>
       {message && <p className="text-xs text-amber-700">{message}</p>}
       {!words && <p className="text-sm text-slate-500">Yükleniyor...</p>}

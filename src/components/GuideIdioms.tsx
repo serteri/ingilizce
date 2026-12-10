@@ -9,7 +9,7 @@ type Idiom = { term: string; meaning: string; example: string; source: string };
 
 const STEP = 12;
 
-/** Idioms read from the files in `guide/idioms`. */
+/** Idioms synced from the source books into Neon. */
 export default function GuideIdioms({ level }: { level: Level }) {
   const [idioms, setIdioms] = useState<Idiom[] | null>(null);
   const [shown, setShown] = useState(STEP);
@@ -46,7 +46,7 @@ export default function GuideIdioms({ level }: { level: Level }) {
         Kaynak deyimlerim · {level} {idioms ? `(${idioms.length})` : ""}
       </h3>
       <p className="text-xs text-slate-500">
-        guide/idioms klasöründen okunur; anlamlar kaynaktaki gibi İngilizcedir (Türkçesi yok).
+        Kaynak kitaplardan (veritabanı) okunur; anlamlar kaynaktaki gibi İngilizcedir (Türkçesi yok).
         Seviye, deyimdeki kelimelerin zorluğuna göre tahmin edilir.
       </p>
       {message && <p className="text-xs text-amber-700">{message}</p>}

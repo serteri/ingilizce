@@ -12,6 +12,7 @@ import { A1_UNITS } from "../src/data/a1GrammarUnits";
 import { TOPICS } from "../src/data/grammar";
 import { MASTERY, MASTERY_EXTRA, PRACTICE, PRACTICE_EXTRA, TEACH, type S } from "./seedSentences";
 import { SPIRALS } from "../src/data/spirals";
+import { printReport, syncGuides, type SyncReport } from "./guideSync";
 
 type Level = "A1" | "A2" | "B1" | "B2" | "C1";
 type Category = "word" | "adjective" | "adverb" | "preposition" | "verb_pattern" | "idiom";
@@ -30,11 +31,6 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
-
-// Too childish for the adult A1 path: kept in the table but switched off.
-const CHILDISH = new Set(
-  "red blue green yellow pink purple orange black white brown grey gray cat dog bird fish cow horse pig sheep duck rabbit mouse puppy kitten toy ball doll teddy football apple banana orange candy sweet balloon crayon bear lion tiger elephant monkey snake frog goose bunny teddy kite swing slide playground cartoon doll robot ghost monster fairy princess pencil eraser sandbox lollipop cookie biscuit pony".split(" "),
-);
 
 const TAGS: Record<string, [string, string]> = {
   "a1-word-order": ["svompt", "svompt"],
@@ -59,23 +55,7 @@ function curatedCategory(kind: string, term: string): Category {
   return "verb_pattern";
 }
 
-function guideCategory(pos: string): Category {
-  const p = pos.toLowerCase();
-  if (p.startsWith("adj")) return "adjective";
-  if (p.startsWith("adv")) return "adverb";
-  if (p.startsWith("prep")) return "preposition";
-  if (p.includes("phrasal") || p.includes("verb pattern")) return "verb_pattern";
-  return "word";
-}
-
-const cleanTerm = (t: string) => t.trim().replace(/\s+/g, " ");
-const validTerm = (t: string) =>
-  /^[A-Za-z][A-Za-z' -]{1,38}[A-Za-z]$/.test(t) && !/(.)\1{3,}/.test(t) && !/^[A-Z]{2,}$/.test(t);
-
 async function main() {
-  const report = new Map<string, number>();
-  const bump = (k: string, n = 1) => report.set(k, (report.get(k) ?? 0) + n);
-
   // ───────── curated A1 vocabulary ─────────
   for (const u of A1_UNITS) {
     for (const w of u.vocab) {
@@ -156,46 +136,17 @@ async function main() {
     await prisma.grammarUnit.upsert({ where: { slug: g.slug }, update: g, create: g });
   }
 
-  // ───────── guide/ import (optional: needs the local folder and pdftotext) ─────────
-  let guideNote = "";
+  // ───────── source books (Vercel Blob or local guide/) → VocabItem + GrammarSourceDoc ─────────
+  let sync: SyncReport | null = null;
   try {
-    const cur = await import("../src/lib/curriculumDb");
-    const folders = await Promise.all((["words", "grammar", "idioms"] as const).map(async (f) => `${f}: ${(await cur.guideFiles(f)).length} file(s)`));
-    guideNote = folders.join(", ");
-    if (folders.every((f) => f.includes(": 0 file"))) guideNote += " — guide/ was not found here, so only curated content was seeded";
-    const items = new Map<string, Prisma.VocabItemCreateManyInput>();
-    let rejected = 0;
-    const push = (term: string, level: Level, category: Category) => {
-      const t = cleanTerm(term);
-      if (!validTerm(t)) {
-        rejected++;
-        return;
-      }
-      items.set(`${t.toLowerCase()}|${category}|${level}`, { term: t.toLowerCase(), level, category, source: "guide", isActive: true });
-    };
-    for (const w of await cur.guideWords()) push(w.word, w.level, guideCategory(w.pos));
-    try {
-      for (const i of await cur.guideIdioms()) push(i.term, i.level, "idiom");
-    } catch {
-      guideNote += " (idioms could not be parsed)";
-    }
-    const list = [...items.values()];
-    for (let i = 0; i < list.length; i += 500) await prisma.vocabItem.createMany({ data: list.slice(i, i + 500), skipDuplicates: true });
-    console.log(`guide import: ${list.length} usable entries, ${rejected} filtered out as broken/odd`);
+    sync = await syncGuides(prisma);
   } catch (e) {
-    guideNote = `skipped (${(e as Error).message.split("\n")[0]}). Put the books in guide/words|grammar|idioms and install pdftotext, then run the seed again.`;
+    console.error(`guide sync skipped: ${(e as Error).message.split("\n")[0]}`);
   }
-
-  // Childish words stay in the table but never appear.
-  const hidden = await prisma.vocabItem.updateMany({
-    where: { source: "guide", term: { in: [...CHILDISH] }, isActive: true },
-    data: { isActive: false },
-  });
-  bump("guide words hidden as childish", hidden.count);
 
   // ───────── report ─────────
   console.log("\n=== Seed report ===");
-  console.log(`guide folders: ${guideNote}`);
+  if (sync) printReport(sync);
   console.log(`sentences prepared ${all.length}, duplicates dropped ${dropped}`);
   const vocab = await prisma.vocabItem.groupBy({ by: ["level", "category", "source"], where: { isActive: true }, _count: true, orderBy: [{ level: "asc" }, { category: "asc" }] });
   console.log("\nVocabItem (active) by level / category / source:");
@@ -205,7 +156,6 @@ async function main() {
   for (const r of sent) console.log(`  ${r.level}  ${r.role.padEnd(9)} ${r._count}`);
   const g = await prisma.grammarUnit.groupBy({ by: ["level"], _count: true, orderBy: { level: "asc" } });
   console.log("\nGrammarUnit by level:", g.map((x) => `${x.level}=${x._count}`).join(" "));
-  for (const [k, n] of report) console.log(`${k}: ${n}`);
 }
 
 main()
