@@ -2,6 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { isLevel, LEVELS, type Level } from "@/data/levels";
+import { unlockAllOn } from "./unlockStore";
 
 const KEY = "level-v1";
 const PROGRESS = "level-progress-v1";
@@ -63,7 +64,7 @@ function subscribe(cb: () => void) {
  */
 export function setLevel(level: Level) {
   const p = progress();
-  if (p.max && LEVELS.indexOf(level) > LEVELS.indexOf(p.max)) return;
+  if (!unlockAllOn() && p.max && LEVELS.indexOf(level) > LEVELS.indexOf(p.max)) return;
   put(PROGRESS, JSON.stringify({ ...p, max: p.max ?? level }));
   put(KEY, level);
   emit();

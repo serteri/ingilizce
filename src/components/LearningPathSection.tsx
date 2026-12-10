@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { A1_UNITS, nodeCountOf, type A1Unit } from "@/data/a1GrammarUnits";
 import type { Level } from "@/data/levels";
+import { useUnlockAll } from "@/lib/unlockStore";
 import { fetchSession, SessionError, type DbSession } from "@/lib/curriculumClient";
 import { pathActions, unitDone, unitUnlocked, usePathState } from "@/lib/pathStore";
 import CoachMascot from "./CoachMascot";
@@ -28,6 +29,8 @@ const isMastery = (u: A1Unit, node: number) => node === nodeCountOf(u) - 1;
 /** Duolingo-style A1 grammar path: 8 locked units, 3 lesson nodes each. */
 export default function LearningPathSection({ level }: { level: Level }) {
   const path = usePathState();
+  // Test toggle: opens every unit and node without touching saved progress.
+  const unlockAll = useUnlockAll();
   const [active, setActive] = useState<{
     unit: number;
     node: number;
@@ -145,7 +148,7 @@ export default function LearningPathSection({ level }: { level: Level }) {
       )}
       <ol className="space-y-6">
         {A1_UNITS.map((u, i) => {
-          const open = path.ready && unitUnlocked(path, i);
+          const open = path.ready && (unlockAll || unitUnlocked(path, i));
           const done = path.done[u.id] ?? 0;
           const complete = done >= nodeCountOf(u);
           const best = path.best[u.id];
@@ -171,7 +174,7 @@ export default function LearningPathSection({ level }: { level: Level }) {
               <ul className="flex flex-col items-center gap-3">
                 {Array.from({ length: nodeCountOf(u) }, (_, node) => {
                   const name = nodeName(u, node);
-                  const nodeOpen = open && done >= node;
+                  const nodeOpen = open && (unlockAll || done >= node);
                   const nodeDone = done > node;
                   const current = nodeOpen && !nodeDone;
                   return (

@@ -10,6 +10,8 @@ export const PROGRESS_KEYS = [
   "sentence-pool-v1",
   "dialogue-pool-v1",
   "path-state-v1",
+  // Also resets the test unlock toggle.
+  "unlock-all-nodes-v1",
 ];
 
 /**

@@ -12,6 +12,7 @@ import type { VoiceStatus } from "@/components/VoiceSession";
 import { LEVELS, type Level } from "@/data/levels";
 import { useGameState } from "@/lib/gameStore";
 import { setLevel, unlockAllLevels, useLevel } from "@/lib/levelStore";
+import { setUnlockAll, useUnlockAll } from "@/lib/unlockStore";
 import { useStagedValue } from "@/lib/motion";
 import { useVocabState } from "@/lib/vocabStore";
 
@@ -63,7 +64,9 @@ export default function Home() {
   const { level: saved, max, ready: levelReady } = useLevel();
   const [atHome, setAtHome] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
-  const ceiling = LEVELS.indexOf(max ?? "A1");
+  const unlockAll = useUnlockAll();
+  // Test toggle: with it on, every level is selectable.
+  const ceiling = unlockAll ? LEVELS.length - 1 : LEVELS.indexOf(max ?? "A1");
   const level: Level = saved ?? "A1";
   const choosing = levelReady && !saved;
   const home = atHome && !choosing;
@@ -129,6 +132,16 @@ export default function Home() {
                 🔐 Seviye Kilidini Aç
               </button>
             )}
+            {/* TODO(production): hide this test toggle before release. */}
+            <button
+              onClick={() => setUnlockAll(!unlockAll)}
+              aria-pressed={unlockAll}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
+                unlockAll ? "bg-amber-400 text-amber-950 ring-amber-500" : "bg-white text-amber-800 ring-amber-300 hover:bg-amber-50"
+              }`}
+            >
+              {unlockAll ? "🔓 Tüm Üniteleri Aç (Test): AÇIK" : "🔓 Tüm Üniteleri Aç (Test)"}
+            </button>
             <StatBadge
               value={game.xp}
               ready={game.ready}
