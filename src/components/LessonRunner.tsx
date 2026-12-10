@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { mistakesOf, type A1Example, type A1Mistake, type A1Question, type A1Unit, type Concept, type VocabItem } from "@/data/a1GrammarUnits";
+import { mistakesOf, type A1Example, type A1Mistake, type A1Question, type A1Unit, type Concept, type MicroRule, type MiniDialogue, type VocabItem } from "@/data/a1GrammarUnits";
 import { takeUnseen } from "@/lib/seenStore";
 import { normalize } from "@/lib/answers";
 import { gameActions } from "@/lib/gameStore";
@@ -12,6 +12,8 @@ import SpeakButton from "./SpeakButton";
 import TrHint from "./TrHint";
 import ConceptCard from "./ConceptCard";
 import { PronounceStep, WordCard } from "./TeachSteps";
+import { InterleavedDialogue, TeachProgressive } from "./SpiralSteps";
+import { markSeen } from "@/lib/curriculumClient";
 
 /**
  * Every node runs in this order: teach_concept → teach_word → pronounce → q (practice).
@@ -19,14 +21,21 @@ import { PronounceStep, WordCard } from "./TeachSteps";
  */
 export type Step =
   | { type: "teach_concept"; concept: Concept; poolKey: string }
+  /** One micro-rule in four click-by-click parts (spiral units). */
+  | { type: "teach_progressive"; rule: MicroRule }
+  /** A short dialogue with audio that pauses to ask for the right reply. */
+  | { type: "interleaved_dialogue"; dialogue: MiniDialogue }
   | {
       type: "teach_word";
+      /** Database id of this word, when known; the word is marked as seen. */
+      vid?: number;
       item: VocabItem;
       /** Bonus words come from the unit's wider pool and can be swapped for new ones. */
       swap?: { key: string; pool: VocabItem[] };
     }
   | { type: "pronounce"; text: string; ipa?: string; more?: A1Example[] }
-  | { type: "q"; q: A1Question; repeat?: boolean };
+  /** `sid` is the database id of the sentence behind the question; solving it marks it as seen. */
+  | { type: "q"; q: A1Question; repeat?: boolean; sid?: number };
 
 export type LessonResult = { correct: number; total: number; passed: boolean; xp: number; best: number };
 
@@ -410,17 +419,24 @@ export default function LessonRunner({
   title,
   steps: initial,
   mastery = false,
+  passMark = MASTERY_PASS,
+  retry = false,
   onComplete,
   onExit,
 }: {
   title: string;
   steps: Step[];
   mastery?: boolean;
+  /** Correct answers needed in a mastery node (80% of the questions in spiral units). */
+  passMark?: number;
+  /** Mastery only: a wrong answer comes back at the end (it does not change the score). */
+  retry?: boolean;
   /** Called once, when the learner finishes the last step. */
   onComplete: (result: LessonResult) => void;
   onExit: () => void;
 }) {
   const [steps, setSteps] = useState(initial);
+  const [size] = useState(() => initial.filter((x) => x.type === "q").length);
   const [at, setAt] = useState(0);
   const [score, setScore] = useState({ correct: 0, total: 0 });
   const [result, setResult] = useState<LessonResult | null>(null);
@@ -440,7 +456,7 @@ export default function LessonRunner({
   const queued = steps.slice(at + 1).filter((x) => x.type === "q" && x.repeat).length;
 
   function finish(sc: { correct: number; total: number }) {
-    const passed = mastery ? sc.correct >= MASTERY_PASS : true;
+    const passed = mastery ? sc.correct >= passMark : true;
     const r: LessonResult = { ...sc, passed, xp: Math.max(0, readXp() - startXp), best: bestStreak };
     if (passed) playWin();
     setResult(r);
@@ -448,6 +464,7 @@ export default function LessonRunner({
   }
 
   function advance(next: Step[], sc = score) {
+    if (step.type === "teach_word" && step.vid) void markSeen([{ type: "vocab", id: step.vid }]);
     if (at + 1 >= next.length) {
       finish(sc);
     } else {
@@ -470,6 +487,7 @@ export default function LessonRunner({
       // A repeat answered right earns participation XP, a first try earns combo XP.
       if (step.repeat) gameActions.assisted();
       else gameActions.correct();
+      if (step.sid) void markSeen([{ type: "sentence", id: step.sid, mastered: !step.repeat }]);
       setCheerAt(cheerAt + 1);
       const run = streak + 1;
       setStreak(run);
@@ -478,7 +496,7 @@ export default function LessonRunner({
     } else {
       gameActions.wrong();
       setStreak(0);
-      if (!mastery) next = [...steps, { type: "q", q: step.q, repeat: true }];
+      if (!mastery || retry) next = [...steps, { type: "q", q: step.q, repeat: true, sid: step.sid }];
       setMood({ state: "oops", say: mastery ? "Almost! Keep going." : `Almost! ${step.q.why}` });
     }
     setScore(sc);
@@ -507,7 +525,7 @@ export default function LessonRunner({
           </h2>
           <p className="relative z-10 text-slate-600">
             {mastery && !result.passed
-              ? `You need ${MASTERY_PASS} out of ${MASTERY_SIZE}. You got ${result.correct}. Try again!`
+              ? `You need ${passMark} out of ${size}. You got ${result.correct}. Try again!`
               : mastery
                 ? "The next unit is open!"
                 : "Every question is done. Nice work!"}
@@ -543,7 +561,11 @@ export default function LessonRunner({
   const base: { state: MascotState; say: string } =
     step.type === "teach_concept"
       ? { state: "teaching", say: "Watch the blocks move!" }
-      : step.type === "teach_word"
+      : step.type === "teach_progressive"
+        ? { state: "teaching", say: "One small rule. Click to reveal each part." }
+        : step.type === "interleaved_dialogue"
+          ? { state: "teaching", say: "Listen to the dialogue. Pick the right reply!" }
+          : step.type === "teach_word"
         ? { state: "teaching", say: "New word! Listen, then tap the examples." }
         : step.type === "pronounce"
           ? { state: "teaching", say: "Listen first. Then say it!" }
@@ -626,7 +648,7 @@ export default function LessonRunner({
           {mastery ? "✅ Check" : teaching ? "📘 Learn" : "✏️ Practice"}
         </span>
         {title}
-        {mastery && ` · ${MASTERY_PASS}/${MASTERY_SIZE} to pass`}
+        {mastery && ` · ${passMark}/${size} to pass`}
       </p>
 
       <div className="flex items-center gap-3">
@@ -642,6 +664,10 @@ export default function LessonRunner({
 
       <div key={`${at}-${step.type}`} className="step-enter space-y-4">
         {step.type === "teach_concept" && <ConceptCard key={at} concept={step.concept} poolKey={step.poolKey} />}
+        {step.type === "teach_progressive" && <TeachProgressive key={at} rule={step.rule} onContinue={() => advance(steps)} />}
+        {step.type === "interleaved_dialogue" && (
+          <InterleavedDialogue key={at} dialogue={step.dialogue} onContinue={() => advance(steps)} />
+        )}
         {step.type === "teach_word" && (
           <WordCard
             key={`${at}-${step.item.word}`}
@@ -685,7 +711,7 @@ export default function LessonRunner({
           />
         )}
 
-        {teaching && step.type !== "pronounce" && (
+        {teaching && step.type !== "pronounce" && step.type !== "teach_progressive" && step.type !== "interleaved_dialogue" && (
           <button onClick={() => advance(steps)} className={BTN_GREEN}>
             {at + 1 >= steps.length ? "Finish" : "Continue"}
           </button>

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { A1_UNITS } from "@/data/a1GrammarUnits";
+import { A1_UNITS, nodeCountOf, type A1Unit } from "@/data/a1GrammarUnits";
 import type { Level } from "@/data/levels";
-import { NODES_PER_UNIT, pathActions, unitDone, unitUnlocked, usePathState } from "@/lib/pathStore";
+import { fetchSession, SessionError, type DbSession } from "@/lib/curriculumClient";
+import { pathActions, unitDone, unitUnlocked, usePathState } from "@/lib/pathStore";
 import CoachMascot from "./CoachMascot";
+import { passMarkOf, spiralSteps } from "./spiralBuilder";
 import LessonRunner, {
   discoverSteps,
   masterySteps,
@@ -17,31 +19,99 @@ import LessonRunner, {
 const NODE_NAMES = ["Discover", "Build & Say", "Mastery Check"];
 const NODE_ICONS = ["🔍", "🧱", "🏆"];
 // Zig-zag offsets (in rem) make the path wind like a road.
-const OFFSETS = [0, 3.5, 0];
+const OFFSETS = [0, 3.5, 0, 3.5, 0];
+
+const nodeName = (u: A1Unit, node: number) => u.spiral?.[node].name ?? NODE_NAMES[node];
+const nodeIcon = (u: A1Unit, node: number) => u.spiral?.[node].icon ?? NODE_ICONS[node];
+const isMastery = (u: A1Unit, node: number) => node === nodeCountOf(u) - 1;
 
 /** Duolingo-style A1 grammar path: 8 locked units, 3 lesson nodes each. */
 export default function LearningPathSection({ level }: { level: Level }) {
   const path = usePathState();
-  const [active, setActive] = useState<{ unit: number; node: number; steps: Step[] } | null>(null);
+  const [active, setActive] = useState<{
+    unit: number;
+    node: number;
+    steps: Step[];
+    offline?: boolean;
+  } | null>(null);
+  // Spiral units load their sentences from the database first: never a blank screen.
+  const [loading, setLoading] = useState<{ unit: number; node: number; error?: string } | null>(null);
 
-  function start(unit: number, node: number) {
+  function begin(unit: number, node: number, db: DbSession | null) {
     const u = A1_UNITS[unit];
-    const steps =
-      node === 0 ? discoverSteps(u) : node === 1 ? practiceSteps(u) : masterySteps(u, newSeed());
-    setActive({ unit, node, steps });
+    const steps = u.spiral
+      ? spiralSteps(u, node, db, newSeed())
+      : node === 0
+        ? discoverSteps(u)
+        : node === 1
+          ? practiceSteps(u)
+          : masterySteps(u, newSeed());
+    setLoading(null);
+    setActive({ unit, node, steps, offline: !!u.spiral && !db });
+  }
+
+  async function start(unit: number, node: number) {
+    const u = A1_UNITS[unit];
+    if (!u.spiral) return begin(unit, node, null);
+    setLoading({ unit, node });
+    try {
+      const role = u.spiral[node].mastery ? "MASTERY" : "PRACTICE";
+      begin(unit, node, await fetchSession("A1", u.no, role));
+    } catch (e) {
+      // No database configured: use the built-in lessons without bothering the learner.
+      if (e instanceof SessionError && e.kind === "offline") return begin(unit, node, null);
+      setLoading({ unit, node, error: e instanceof Error ? e.message : "The connection failed." });
+    }
+  }
+
+  if (loading) {
+    const u = A1_UNITS[loading.unit];
+    return (
+      <section className="mx-auto max-w-xl space-y-4 rounded-3xl border-2 border-slate-200 bg-white p-6 text-center shadow-lg">
+        <CoachMascot state={loading.error ? "oops" : "teaching"} size={110} />
+        <h2 className="text-lg font-extrabold text-slate-800">
+          Unit {u.no} · {nodeName(u, loading.node)}
+        </h2>
+        {loading.error ? (
+          <>
+            <p role="alert" className="text-sm text-slate-600">
+              Dersi şu an getiremedik ({loading.error}). Tekrar deneyebilir ya da hazır derslerle devam edebilirsin.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button onClick={() => start(loading.unit, loading.node)} className="rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-sm font-extrabold text-white">
+                Tekrar dene
+              </button>
+              <button onClick={() => begin(loading.unit, loading.node, null)} className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2 text-sm font-extrabold text-white">
+                Hazır derslerle devam et
+              </button>
+              <button onClick={() => setLoading(null)} className="rounded-2xl border-b-4 border-slate-300 bg-slate-100 px-4 py-2 text-sm font-extrabold text-slate-600">
+                Geri
+              </button>
+            </div>
+          </>
+        ) : (
+          <p role="status" className="animate-pulse text-sm font-semibold text-slate-500">
+            Ders hazırlanıyor…
+          </p>
+        )}
+      </section>
+    );
   }
 
   if (active) {
     const unit = A1_UNITS[active.unit];
     const { node } = active;
+    const mastery = isMastery(unit, node);
     return (
       <LessonRunner
         key={`${unit.id}-${node}`}
-        title={`Unit ${unit.no} · ${NODE_NAMES[node]}`}
+        title={`Unit ${unit.no} · ${nodeName(unit, node)}${active.offline ? " · hazır dersler" : ""}`}
         steps={active.steps}
-        mastery={node === 2}
+        mastery={mastery}
+        passMark={unit.spiral ? passMarkOf(active.steps) : undefined}
+        retry={!!unit.spiral}
         onComplete={(r: LessonResult) => {
-          if (node === 2) {
+          if (mastery) {
             if (r.passed) pathActions.completeNode(unit.id, node, r.correct);
             else pathActions.recordScore(unit.id, r.correct);
           } else {
@@ -77,7 +147,7 @@ export default function LearningPathSection({ level }: { level: Level }) {
         {A1_UNITS.map((u, i) => {
           const open = path.ready && unitUnlocked(path, i);
           const done = path.done[u.id] ?? 0;
-          const complete = done >= NODES_PER_UNIT;
+          const complete = done >= nodeCountOf(u);
           const best = path.best[u.id];
           return (
             <li key={u.id} className="space-y-3">
@@ -99,7 +169,8 @@ export default function LearningPathSection({ level }: { level: Level }) {
                 <p className="text-sm opacity-90">{u.subtitle}</p>
               </div>
               <ul className="flex flex-col items-center gap-3">
-                {NODE_NAMES.map((name, node) => {
+                {Array.from({ length: nodeCountOf(u) }, (_, node) => {
+                  const name = nodeName(u, node);
                   const nodeOpen = open && done >= node;
                   const nodeDone = done > node;
                   const current = nodeOpen && !nodeDone;
@@ -128,7 +199,7 @@ export default function LearningPathSection({ level }: { level: Level }) {
                                 : "cursor-not-allowed border-slate-400 bg-slate-300 grayscale"
                         }`}
                       >
-                        {nodeDone ? "✓" : nodeOpen ? NODE_ICONS[node] : "🔒"}
+                        {nodeDone ? "✓" : nodeOpen ? nodeIcon(u, node) : "🔒"}
                       </button>
                       <span className="mt-1 text-xs font-bold text-slate-600">{name}</span>
                     </li>

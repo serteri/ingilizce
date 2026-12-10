@@ -4,6 +4,7 @@
  * Run: npx tsx scripts/audit-a1.ts
  */
 import { discoverSteps, masterySteps, practiceSteps, type Step } from "../src/components/LessonRunner";
+import { PRACTICE, MASTERY } from "../prisma/seedSentences";
 import { A1_UNITS, mistakesOf, type A1Question, type A1Unit, type Visual } from "../src/data/a1GrammarUnits";
 
 const BASIC = new Set(
@@ -52,6 +53,7 @@ function walk(label: string, steps: Step[]) {
   let t = 0;
   let p = 0;
   for (const st of steps) {
+    if (st.type === "teach_progressive" || st.type === "interleaved_dialogue") continue;
     if (st.type === "teach_concept") {
       t++;
       // Only the anchors are guaranteed; the rest of the pool rotates.
@@ -67,7 +69,7 @@ function walk(label: string, steps: Step[]) {
     } else if (st.type === "pronounce") {
       t++;
       learn([st.text, ...(st.more ?? []).map((m) => m.en)]);
-    } else {
+    } else if (st.type === "q") {
       p++;
       const miss = [...new Set(questionText(st.q).flatMap(toks))].filter((w) => !known.has(stem(w)) && !BASIC.has(w));
       if (miss.length) {
@@ -100,6 +102,59 @@ for (const u of A1_UNITS as A1Unit[]) {
     bad++;
     console.log(`${u.id}: ${shape.join("; ")}`);
   }
+}
+// Spiral units: each node may only ask what it (or an earlier node) taught.
+const textOfRule = (r: import("../src/data/a1GrammarUnits").MicroRule) => [
+  ...visualText(r.blocks),
+  ...r.examples.map((e) => e.en),
+  ...r.summaryEn,
+  r.mistake.wrong,
+  r.mistake.right,
+  r.titleEn,
+];
+for (const u of A1_UNITS as A1Unit[]) {
+  if (!u.spiral) continue;
+  known.clear();
+  u.spiral.forEach((n, i) => {
+    const label = `${u.id} spiral n${i + 1}`;
+    const fail = (m: string) => {
+      bad++;
+      console.log(`${label}: ${m}`);
+    };
+    n.micro.forEach((m) => {
+      learn(textOfRule(m.rule));
+      if (m.rule.logicTr.length < 200) fail(`${m.rule.id}: from-zero logic is too short`);
+      if (m.rule.examples.length < 3 || m.rule.examples.length > 4) fail(`${m.rule.id}: needs 3-4 examples`);
+    });
+    n.words.forEach((w) => learn([u.vocab[w].word, ...u.vocab[w].examples.map((e) => e.en)]));
+    n.pronounce.forEach((p) => learn([p.text]));
+    const qs = [...n.micro.flatMap((m) => m.check), ...n.review, ...n.fallback];
+    for (const q of qs) {
+      const miss = [...new Set(questionText(q).flatMap(toks))].filter((w) => !known.has(stem(w)) && !BASIC.has(w));
+      if (miss.length) fail(`"${q.prompt}" -> ${miss.join(", ")}`);
+    }
+    for (const f of n.fix) {
+      const miss = [...new Set(toks(f.wrong).concat(toks(f.right)))].filter((w) => !known.has(stem(w)) && !BASIC.has(w));
+      if (miss.length) fail(`fix "${f.wrong}" -> ${miss.join(", ")}`);
+    }
+    if (n.dialogue) {
+      const d = n.dialogue;
+      if (d.lines.length < 4 || d.lines.length > 8) fail(`dialogue has ${d.lines.length} lines (4-8)`);
+      if (d.stops.length < 1 || d.stops.length > 2) fail("dialogue needs 1-2 stops");
+      for (const st of d.stops) if (!st.options.includes(d.lines[st.before]?.text)) fail(`stop ${st.before}: answer not in options`);
+    } else if (!n.mastery) fail("no mini-dialogue");
+    if (n.mastery && (n.db.count < 6 || n.db.count > 8 || n.fallback.length < 6)) fail("mastery needs 6-8 questions and 6 built-in ones");
+    // The first node is only "I am".
+    if (i === 0) {
+      const only = [...n.micro.flatMap((m) => [...textOfRule(m.rule), ...m.check.flatMap(questionText)]), ...n.review.flatMap(questionText)].join(" ");
+      const hit = /\b(he|she|they|we|you|is|are)\b/i.exec(only);
+      if (hit) fail(`node 1 must only teach I am / I'm (found "${hit[0]}")`);
+    }
+  });
+  const slug = u.id;
+  const cnt = (src: Record<string, [string, string, string][]>) => new Set((src[slug] ?? []).map((x) => x[0])).size;
+  if (cnt(PRACTICE) < 24) { bad++; console.log(`${slug}: PRACTICE pool ${cnt(PRACTICE)} < 24`); }
+  if (cnt(MASTERY) < 20) { bad++; console.log(`${slug}: MASTERY pool ${cnt(MASTERY)} < 20`); }
 }
 const banned = /\b(red|blue|cat|cats|dog|dogs|football|happily|puppy|apple|garden|children)\b|at home|eat lunch|read a book/i;
 for (const u of A1_UNITS as A1Unit[]) {

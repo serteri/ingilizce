@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { A1_UNITS } from "@/data/a1GrammarUnits";
+import { A1_UNITS, nodeCountOf } from "@/data/a1GrammarUnits";
 
 export const PATH_KEY = "path-state-v1";
-export const NODES_PER_UNIT = 3;
 
 type Stored = {
   /** Finished lesson nodes per unit id (0-3). Node i opens when done ≥ i. */
@@ -93,7 +92,10 @@ export function usePathState(): PathState {
   }, [snap]);
 }
 
-export const unitDone = (s: Stored, id: string) => (s.done[id] ?? 0) >= NODES_PER_UNIT;
+export const unitDone = (s: Stored, id: string) => {
+  const u = A1_UNITS.find((x) => x.id === id);
+  return (s.done[id] ?? 0) >= (u ? nodeCountOf(u) : 3);
+};
 
 /** Unit 1 is open; every other unit opens when the one before it is finished. */
 export function unitUnlocked(s: Stored, index: number) {

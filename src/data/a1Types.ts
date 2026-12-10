@@ -134,6 +134,53 @@ export type A1Unit = {
   vocab: VocabItem[];
   /** 14 questions; see LessonRunner for the flow. */
   questions: A1Question[];
+  /** Spiral teaching plan. When present it replaces the 3-node discover/build/mastery flow. */
+  spiral?: SpiralNode[];
+};
+
+/** Nodes on the path for a unit; the last one is always the Mastery Check. */
+export const nodeCountOf = (u: { spiral?: SpiralNode[] }) => u.spiral?.length ?? 3;
+
+/** One micro-rule, taught in four click-by-click parts. */
+export type MicroRule = {
+  id: string;
+  titleEn: string;
+  /** Part 1: logic from zero, Turkish bridge (several sentences, never a one-line hint). */
+  logicTr: string;
+  /** Part 1: the same idea in short English lines. */
+  summaryEn: string[];
+  /** Part 2: animated blocks landing one by one. */
+  blocks: Visual;
+  /** Part 3: 3-4 adult everyday examples, all audible. */
+  examples: A1Example[];
+  /** Part 4: the one mistake that belongs to this micro-rule. */
+  mistake: A1Mistake;
+};
+
+export type DialogueLine = { who: "A" | "B"; text: string; tr: string };
+/** The dialogue pauses before `before` and asks for that line; then it plays on. */
+export type DialogueStop = { before: number; options: string[]; why: string };
+export type MiniDialogue = { title: string; lines: DialogueLine[]; stops: DialogueStop[] };
+
+export type SpiralNode = {
+  name: string;
+  icon: string;
+  /** Last node only: no teaching, scored, retry queue. */
+  mastery?: boolean;
+  /** Micro-rules in order; each is followed by its own check questions. */
+  micro: { rule: MicroRule; check: A1Question[] }[];
+  /** Indices into unit.vocab taught in this node (after the first micro-rule). */
+  words: number[];
+  /** Spiral review of earlier nodes plus mixed review. */
+  review: A1Question[];
+  /** Error-correction cases. */
+  fix: A1Mistake[];
+  pronounce: { text: string; ipa?: string }[];
+  dialogue?: MiniDialogue;
+  /** Which DB sentences feed this node: role is PRACTICE (learn) or MASTERY (mastery node). */
+  db: { tags?: string[]; count: number };
+  /** Built-in questions used when the database cannot be reached. */
+  fallback: A1Question[];
 };
 
 export const mistakesOf = (u: A1Unit): A1Mistake[] => u.concepts.flatMap((c) => c.mistakes);
