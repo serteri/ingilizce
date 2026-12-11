@@ -4,7 +4,7 @@
  * Run: npx tsx scripts/audit-a1.ts
  */
 import { discoverSteps, masterySteps, practiceSteps, type Step } from "../src/components/LessonRunner";
-import { PRACTICE, MASTERY, PRACTICE_EXTRA, MASTERY_EXTRA, TEACH } from "../prisma/seedSentences";
+import { PRACTICE, MASTERY, PRACTICE_EXTRA, MASTERY_EXTRA, TEACH, beTag } from "../prisma/seedSentences";
 import { A1_UNITS, mistakesOf, type A1Question, type A1Unit, type Visual } from "../src/data/a1GrammarUnits";
 
 const BASIC = new Set(
@@ -157,8 +157,9 @@ for (const u of A1_UNITS as A1Unit[]) {
   });
   const slug = u.id;
   const uniq = (...src: Record<string, [string, string, string][]>[]) => new Set(src.flatMap((x) => x[slug] ?? []).map((x) => x[0])).size;
-  const need = u.id === "a1-word-order" ? { t: 30, p: 28, m: 24 } : { t: 0, p: 24, m: 20 };
-  if (uniq(TEACH) < need.t) { bad++; console.log(`${slug}: TEACH pool ${uniq(TEACH)} < ${need.t}`); }
+  const need = u.id === "a1-word-order" ? { t: 30, p: 28, m: 24 } : u.id === "a1-be" ? { t: 30, p: 32, m: 24 } : { t: 0, p: 24, m: 20 };
+  const teachN = uniq(TEACH) + (u.id === "a1-be" ? u.concepts.reduce((n, c) => n + c.pool.length, 0) : 0);
+  if (teachN < need.t) { bad++; console.log(`${slug}: TEACH pool ${teachN} < ${need.t}`); }
   if (uniq(PRACTICE, PRACTICE_EXTRA) < need.p) { bad++; console.log(`${slug}: PRACTICE pool ${uniq(PRACTICE, PRACTICE_EXTRA)} < ${need.p}`); }
   if (uniq(MASTERY, MASTERY_EXTRA) < need.m) { bad++; console.log(`${slug}: MASTERY pool ${uniq(MASTERY, MASTERY_EXTRA)} < ${need.m}`); }
   // Every new sentence must be unique across the whole database (textEn is unique).
@@ -166,6 +167,19 @@ for (const u of A1_UNITS as A1Unit[]) {
   const newOnes = [TEACH, PRACTICE_EXTRA, MASTERY_EXTRA].flatMap((r) => Object.values(r).flat().map((x) => x[0]));
   const clash = newOnes.filter((t, i) => taught.has(t.toLowerCase()) || newOnes.indexOf(t) !== i);
   if (clash.length && u.id === "a1-word-order") { bad++; console.log(`duplicate sentences: ${clash.join(" | ")}`); }
+  // A1 Unit 2: every focus tag needs 8 TEACH, 8 PRACTICE and 6 MASTERY sentences.
+  if (u.id === "a1-be") {
+    const per = (role: string, list: string[]) => {
+      for (const t of ["be_i", "be_3sg", "be_plural", "be_neg_question"]) {
+        const n = list.filter((x) => beTag(x) === t).length;
+        const min = role === "MASTERY" ? 6 : 8;
+        if (n < min) { bad++; console.log(`a1-be ${role} ${t}: ${n} < ${min}`); }
+      }
+    };
+    per("TEACH", [...u.concepts.flatMap((c) => c.pool.map((e) => e.en)), ...(TEACH[slug] ?? []).map((x) => x[0])]);
+    per("PRACTICE", [...PRACTICE[slug], ...(PRACTICE_EXTRA[slug] ?? [])].map((x) => x[0]));
+    per("MASTERY", [...MASTERY[slug], ...(MASTERY_EXTRA[slug] ?? [])].map((x) => x[0]));
+  }
   // Template sentences are forbidden everywhere in the seed pools.
   const all = [TEACH, PRACTICE, PRACTICE_EXTRA, MASTERY, MASTERY_EXTRA].flatMap((r) => Object.values(r).flat().map((x) => x[0]));
   const tpl = all.filter((t) => /in my notebook|use .* in a sentence|^I wrote /i.test(t));

@@ -35,6 +35,8 @@ export type SyncReport = {
   idioms: FolderReport;
   rejected: number;
   hiddenChildish: number;
+  /** Words that were already hidden before this sync and are still hidden. */
+  keptHidden: number;
   skipped: string[];
 };
 
@@ -49,6 +51,7 @@ export async function syncGuides(prisma: PrismaClient): Promise<SyncReport> {
     idioms: { files: 0, records: 0 },
     rejected: 0,
     hiddenChildish: 0,
+    keptHidden: 0,
     skipped,
   };
   if (source === "NONE") return report;
@@ -81,6 +84,8 @@ export async function syncGuides(prisma: PrismaClient): Promise<SyncReport> {
   } catch {
     skipped.push("idioms could not be parsed");
   }
+  // Words hidden earlier (childish list or db:review) must never come back from a sync.
+  const hiddenBefore = (await prisma.vocabItem.findMany({ where: { source: "guide", isActive: false }, select: { id: true } })).map((x) => x.id);
   const list = [...items.values()];
   for (let i = 0; i < list.length; i += 100) {
     await prisma.$transaction(
@@ -93,6 +98,9 @@ export async function syncGuides(prisma: PrismaClient): Promise<SyncReport> {
         }),
       ),
     );
+  }
+  if (hiddenBefore.length) {
+    report.keptHidden = (await prisma.vocabItem.updateMany({ where: { id: { in: hiddenBefore }, isActive: true }, data: { isActive: false } })).count + hiddenBefore.length;
   }
   report.hiddenChildish = (
     await prisma.vocabItem.updateMany({ where: { source: "guide", term: { in: [...CHILDISH] }, isActive: true }, data: { isActive: false } })
@@ -125,7 +133,7 @@ export function printReport(r: SyncReport) {
   console.log(`gramer/ : ${r.gramer.files} file(s), ${r.gramer.records} GrammarSourceDoc row(s)`);
   console.log(`words/  : ${r.words.files} file(s), ${r.words.records} VocabItem row(s)`);
   console.log(`idioms/ : ${r.idioms.files} file(s), ${r.idioms.records} VocabItem row(s)`);
-  console.log(`filtered out as broken/odd: ${r.rejected}; hidden as childish: ${r.hiddenChildish}`);
+  console.log(`filtered out as broken/odd: ${r.rejected}; hidden as childish: ${r.hiddenChildish}; kept hidden from earlier reviews: ${r.keptHidden}`);
   if (r.skipped.length) {
     console.log(`skipped (${r.skipped.length}):`);
     for (const s of r.skipped.slice(0, 20)) console.log(`  - ${s}`);

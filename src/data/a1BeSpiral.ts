@@ -1,8 +1,9 @@
-// A1 Unit 2 "The Verb Be": the golden reference for the gradual spiral method.
-// Node 1: only I am / I'm. Node 2: he/she/it is + review. Node 3: you/we/they are,
-// short forms, mixed review. Node 4: mastery with sentences never met before.
+// A1 Unit 2 "The Verb Be" (a1-be): four spiral nodes.
+// Node 1: I am / I'm / I'm not. Node 2: he / she / it is / isn't. Node 3: you / we / they
+// are / aren't and Be questions. Node 4: Mastery Check with sentences never met before.
+// Focus tags: be_i, be_3sg, be_plural, be_neg_question (shared with the seed sentences).
 
-import { ch, fl, bd, ls, sl, tf, type A1Question, type MicroRule, type SpiralNode } from "./a1Types";
+import { ch, fl, bd, ls, sl, type A1Question, type MicroRule, type SpiralNode } from "./a1Types";
 
 const WHY = "Look at the verb that goes with the subject.";
 const WHY_TR = "Özneye uyan fiili seç.";
@@ -19,14 +20,16 @@ const spotQ = (wrong: string, answer: string, why: string, whyTr: string): A1Que
 const iAm: MicroRule = {
   id: "be-i-am",
   focusTag: "be_i",
-  logicEn:
-    "In Turkish, \"Ben öğretmenim\" has no separate verb: the ending -im does the job. English has no such ending. It uses a separate word instead: am. So an English sentence is built from three parts: who (I) + am + what or how. \"I am ready\" means \"Ben hazırım\". With I you always use am; there is no other choice. When people speak, I am becomes I'm. The two forms mean exactly the same.",
   titleEn: "I am / I'm",
+  logicEn:
+    "In Turkish, \"Ben öğretmenim\" has no separate verb: the ending -im does the job. English has no such ending. It uses a separate word instead: am. So an English sentence is built from three parts: who (I) + am + what or how. \"I am ready\" means \"Ben hazırım\". " +
+    "With I you always use am; there is no other choice. When people speak, I am becomes I'm. The two forms mean exactly the same, and the short form is the normal one in conversation. " +
+    "Be careful with age: English says \"I am thirty\", not \"I have thirty years\".",
   logicTr:
-    "Türkçede “Ben öğretmenim” derken fiil yoktur; “-im” eki işi yapar. İngilizcede ek yok, onun yerine ayrı bir kelime vardır: am. " +
-    "Yani İngilizce cümle şu üç parçadan kurulur: kim (I) + am + ne/nasıl. “Ben hazırım” = I am ready. " +
-    "“I” ile her zaman “am” kullanılır, başka seçenek yok. Konuşurken I am hemen kısalır: I'm. Bu ikisi tamamen aynı anlama gelir.",
-  summaryEn: ["I + am + a job / a feeling / a place.", "I am = I'm. In speech, say I'm.", "With I, always am."],
+    "Türkçede “Ben öğretmenim” derken ayrı bir fiil yoktur; “-im” eki işi yapar. İngilizcede böyle bir ek yok, onun yerine ayrı bir kelime kullanılır: am. İngilizce cümle üç parçadan kurulur: kim (I) + am + ne / nasıl. “I am ready” = “Ben hazırım”. " +
+    "I ile her zaman am kullanılır, başka seçenek yok. Konuşurken I am hemen I'm olur. İkisi tamamen aynı anlama gelir; konuşmada kısa hali normaldir. " +
+    "Yaşta dikkat: İngilizcede “I am thirty” denir, “I have thirty years” denmez.",
+  summaryEn: ["I + am + a job / a feeling / a place.", "I am = I'm. In speech, say I'm.", "With I, always am. Age: I am thirty."],
   blocks: sl(
     "Who + am + what",
     [
@@ -35,7 +38,7 @@ const iAm: MicroRule = {
       ["What", "emerald"],
     ],
     [
-      ["I", "am", "a software developer"],
+      ["I", "am", "a project manager"],
       ["I", "am", "ready"],
       ["I", "am", "at work"],
     ],
@@ -56,17 +59,62 @@ const iAm: MicroRule = {
   },
 };
 
+const imNot: MicroRule = {
+  id: "be-i-not",
+  focusTag: "be_neg_question",
+  titleEn: "I am not / I'm not",
+  logicEn:
+    "To say no with be, put not right after the verb: I am not ready. In Turkish you add \"değil\" at the end (\"Ben hazır değilim\"); in English not sits next to am, in the middle. " +
+    "The short form is I'm not. There is no \"I amn't\", and you never need do or don't with be: \"I don't am ready\" is wrong. " +
+    "One more point: use not, not no. \"I am no ready\" is a common mistake because Turkish speakers think of \"yok\".",
+  logicTr:
+    "be ile olumsuz yapmak için not'u fiilin hemen arkasına koy: I am not ready. Türkçede sonuna “değil” eklersin (“Ben hazır değilim”); İngilizcede not, am'ın yanında, ortada durur. " +
+    "Kısa hali I'm not. “I amn't” diye bir şey yoktur ve be ile do / don't gerekmez: “I don't am ready” yanlıştır. " +
+    "Bir nokta daha: no değil, not kullan. “I am no ready” sık görülen bir hatadır, çünkü Türkçedeki “yok” akla gelir.",
+  summaryEn: ["I am not = I'm not.", "not comes right after am.", "Never: I amn't, I don't am, I am no."],
+  blocks: sl(
+    "Who + am + not + what",
+    [
+      ["Who", "blue"],
+      ["Verb", "rose"],
+      ["Not", "amber"],
+      ["What", "emerald"],
+    ],
+    [
+      ["I", "am", "not", "ready"],
+      ["I", "am", "not", "nervous"],
+      ["I", "am", "not", "late"],
+    ],
+    "The small word not goes after am.",
+    "Küçük kelime not, am'dan sonra gelir.",
+  ),
+  examples: [
+    { en: "I'm not nervous.", tr: "Gergin değilim." },
+    { en: "I am not late.", tr: "Geç kalmadım." },
+    { en: "I'm not at work today.", tr: "Bugün işte değilim." },
+    { en: "I'm not free on Friday.", tr: "Cuma günü müsait değilim." },
+  ],
+  mistake: {
+    wrong: "I am no ready.",
+    right: "I am not ready.",
+    why: "Use not after the verb, not no.",
+    whyTr: "Fiilden sonra no değil not kullan.",
+  },
+};
+
 const heSheIt: MicroRule = {
   id: "be-he-she-it",
   focusTag: "be_3sg",
-  logicEn:
-    "In Turkish, one word, \"o\", covers everybody: a man, a woman, a thing. English splits it into three: he (a man), she (a woman) and it (a thing, an animal or a situation). All three use the same verb: is. \"He is busy\", \"She is busy\", \"It is busy\". The short forms are he's, she's, it's. In this step we use is only for ONE person or ONE thing.",
   titleEn: "he / she / it + is",
+  logicEn:
+    "In Turkish, one word, \"o\", covers everybody: a man, a woman, a thing. English splits it into three: he (a man), she (a woman) and it (a thing, an animal, the weather, the time or a situation). " +
+    "All three use the same verb: is. \"He is busy\", \"She is busy\", \"It is busy\". The short forms are he's, she's, it's. " +
+    "It is also the subject for weather and time: \"It is cold. It is ten o'clock.\" A single noun works the same way: \"My manager is free at three.\" In this step we use is only for ONE person or ONE thing.",
   logicTr:
-    "Türkçede “o” kelimesi her şeyi anlatır: erkek, kadın, nesne. İngilizce bunu üçe ayırır: he (erkek), she (kadın), it (nesne, hayvan, durum). " +
-    "Üçü için de aynı kelime kullanılır: is. “O meşgul” = He is busy / She is busy / It is busy. " +
-    "Kısa söylenişi: he's, she's, it's. Bu bölümde sadece tek kişi veya tek şey için is kullandığımıza dikkat et.",
-  summaryEn: ["he / she / it + is.", "One person or one thing: is.", "He is = He's. She is = She's. It is = It's."],
+    "Türkçede tek bir kelime, “o”, herkesi anlatır: erkek, kadın, nesne. İngilizce bunu üçe ayırır: he (erkek), she (kadın), it (nesne, hayvan, hava durumu, saat veya bir durum). " +
+    "Üçü için de aynı fiil kullanılır: is. “He is busy”, “She is busy”, “It is busy”. Kısa halleri he's, she's, it's. " +
+    "Hava ve saat için de özne it'tir: “It is cold. It is ten o'clock.” Tek bir isim de aynı çalışır: “My manager is free at three.” Bu adımda is'i sadece TEK kişi veya TEK şey için kullanıyoruz.",
+  summaryEn: ["he / she / it + is.", "One person or one thing: is.", "He's, she's, it's. Weather and time use it."],
   blocks: sl(
     "he / she / it + is",
     [
@@ -96,17 +144,59 @@ const heSheIt: MicroRule = {
   },
 };
 
+const isnt: MicroRule = {
+  id: "be-isnt",
+  focusTag: "be_neg_question",
+  titleEn: "he / she / it + isn't",
+  logicEn:
+    "The negative of is is is not, and in speech it becomes isn't. \"He isn't busy.\" \"It isn't late.\" You can also say he's not, she's not, it's not; both ways are correct and mean the same. " +
+    "As with I'm not, there is no do or does with be: \"He doesn't is busy\" is wrong. Just put not (or the short form n't) after is.",
+  logicTr:
+    "is'in olumsuzu is not'tur; konuşmada isn't olur. “He isn't busy.” “It isn't late.” He's not, she's not, it's not da diyebilirsin; ikisi de doğrudur ve aynı anlama gelir. " +
+    "I'm not'ta olduğu gibi be ile do / does kullanılmaz: “He doesn't is busy” yanlıştır. Sadece is'ten sonra not (veya kısa n't) koy.",
+  summaryEn: ["is + not = isn't.", "He isn't = he's not.", "Never: doesn't is."],
+  blocks: sl(
+    "he / she / it + isn't",
+    [
+      ["Who", "blue"],
+      ["Verb", "rose"],
+      ["What", "emerald"],
+    ],
+    [
+      ["He", "isn't", "busy"],
+      ["She", "isn't", "in a meeting"],
+      ["It", "isn't", "on time"],
+    ],
+    "isn't is the short form of is not.",
+    "isn't, is not'un kısa hali.",
+  ),
+  examples: [
+    { en: "He isn't available today.", tr: "O bugün müsait değil." },
+    { en: "She's not in a meeting.", tr: "O toplantıda değil." },
+    { en: "It isn't late.", tr: "Geç değil." },
+    { en: "My manager isn't free at three.", tr: "Müdürüm üçte boş değil." },
+  ],
+  mistake: {
+    wrong: "He doesn't is free.",
+    right: "He isn't free.",
+    why: "With be there is no doesn't: use isn't.",
+    whyTr: "be ile doesn't kullanılmaz: isn't kullan.",
+  },
+};
+
 const youWeThey: MicroRule = {
   id: "be-you-we-they",
-  focusTag: "be_pl",
+  focusTag: "be_plural",
+  titleEn: "you / we / they + are / aren't",
   logicEn:
-    "Three more subjects: you, we and they. All three use the same verb: are. \"You are ready\" means \"Sen hazırsın\". \"We are late\" means \"Biz geç kaldık\". \"They are at the airport\" means \"Onlar havalimanında\". Short forms: you're, we're, they're. A simple memory rule: I → am, he / she / it → is, everybody else → are.",
-  titleEn: "you / we / they + are",
+    "Three more subjects: you, we and they. All three use the same verb: are. \"You are ready\" means \"Sen hazırsın\". \"We are late\" means \"Biz geç kaldık\". \"They are at the airport\" means \"Onlar havalimanında\". " +
+    "Several things also take are: \"The keys are on the table.\" The negative is are not, short form aren't: \"They aren't late.\" \"We aren't ready.\" You can also say you're not, we're not, they're not. " +
+    "A simple memory rule: I → am, he / she / it → is, everybody else → are. Exception: you is always are, even for one person.",
   logicTr:
-    "Üç kelime daha var: you (sen / siz), we (biz), they (onlar). Bunların üçü için de aynı kelime kullanılır: are. " +
-    "“Sen hazırsın” = You are ready. “Biz geç kaldık” = We are late. “Onlar havalimanında” = They are at the airport. " +
-    "Kısa söylenişi: you're, we're, they're. Hatırlama kuralı: I → am, he/she/it → is, geri kalan herkes → are.",
-  summaryEn: ["you / we / they + are.", "More than one person, or you: are.", "You're, we're, they're."],
+    "Üç özne daha var: you, we ve they. Üçü için de aynı fiil: are. “You are ready” = “Sen hazırsın”. “We are late” = “Biz geç kaldık”. “They are at the airport” = “Onlar havalimanında”. " +
+    "Birden fazla şey de are alır: “The keys are on the table.” Olumsuzu are not, kısa hali aren't: “They aren't late.” “We aren't ready.” You're not, we're not, they're not da denir. " +
+    "Hatırlama kuralı: I → am, he / she / it → is, geri kalan herkes → are. İstisna: you tek kişi için bile hep are alır.",
+  summaryEn: ["you / we / they + are.", "Negative: aren't (or you're not).", "I → am, he / she / it → is, everybody else → are."],
   blocks: sl(
     "you / we / they + are",
     [
@@ -116,15 +206,15 @@ const youWeThey: MicroRule = {
     ],
     [
       ["You", "are", "on time"],
-      ["We", "are", "ready"],
+      ["We", "aren't", "ready"],
       ["They", "are", "at the airport"],
     ],
-    "One verb for the whole group: are.",
-    "Tüm grup için tek fiil: are.",
+    "One verb for the whole group: are. Negative: aren't.",
+    "Tüm grup için tek fiil: are. Olumsuz: aren't.",
   ),
   examples: [
     { en: "You are on time.", tr: "Zamanında geldin." },
-    { en: "We are ready to start.", tr: "Başlamaya hazırız." },
+    { en: "We aren't ready to start.", tr: "Başlamaya hazır değiliz." },
     { en: "They are at the airport.", tr: "Onlar havalimanında." },
     { en: "You're right, we're late.", tr: "Haklısın, geç kaldık." },
   ],
@@ -136,38 +226,43 @@ const youWeThey: MicroRule = {
   },
 };
 
-const shortForms: MicroRule = {
-  id: "be-short-forms",
-  focusTag: "be_short",
+const beQuestions: MicroRule = {
+  id: "be-questions",
+  focusTag: "be_neg_question",
+  titleEn: "Questions with be",
   logicEn:
-    "When people speak English they join am, is and are to the word before. The mark of the join is an apostrophe ('). I am → I'm, you are → you're, he is → he's, she is → she's, it is → it's, we are → we're, they are → they're. The meaning does not change; it just sounds faster and more natural. In writing, never forget the apostrophe: \"were\" is a different word, \"we're\" is the one you want.",
-  titleEn: "Short forms: I'm, you're, he's, we're",
+    "To ask a question with be, swap the subject and the verb: You are ready → Are you ready? He is in the office → Is he in the office? I am late → Am I late? Turkish adds the little word \"mı / mi\" at the end; English moves the verb to the front instead. " +
+    "Do not add do or does: \"Do you are ready?\" is wrong. Short answers repeat the verb: \"Yes, I am.\" \"No, he isn't.\" In a short Yes answer you cannot use the short form: say \"Yes, I am\", never \"Yes, I'm\".",
   logicTr:
-    "Konuşurken İngilizce konuşanlar am, is, are kelimelerini öndeki kelimeyle birleştirir. Bu birleşmenin işareti kesme işaretidir ('). " +
-    "I am → I'm, you are → you're, he is → he's, she is → she's, it is → it's, we are → we're, they are → they're. " +
-    "Anlam değişmez; sadece daha doğal ve daha hızlı. Yazarken kesme işaretini unutma: “were” başka bir kelimedir, “we're” doğru olan.",
-  summaryEn: ["I am → I'm.   you are → you're.", "he is → he's.   they are → they're.", "The apostrophe (') takes the place of a letter."],
-  blocks: tf(
-    "Two words become one",
+    "be ile soru yapmak için özne ile fiilin yerini değiştir: You are ready → Are you ready? He is in the office → Is he in the office? I am late → Am I late? Türkçe sonuna “mı / mi” ekler; İngilizce bunun yerine fiili başa alır. " +
+    "do veya does ekleme: “Do you are ready?” yanlıştır. Kısa cevaplar fiili tekrar eder: “Yes, I am.” “No, he isn't.” Kısa Yes cevabında kısaltma kullanılmaz: “Yes, I am” de, “Yes, I'm” deme.",
+  summaryEn: ["Swap the subject and the verb.", "Are you ready? Is he in the office? Am I late?", "Short answers: Yes, I am. No, he isn't."],
+  blocks: sl(
+    "Verb first, then who",
     [
-      ["I am ready.", "I'm ready.", "am → 'm"],
-      ["She is in a meeting.", "She's in a meeting.", "is → 's"],
-      ["We are on time.", "We're on time.", "are → 're"],
+      ["Verb", "rose"],
+      ["Who", "blue"],
+      ["What", "emerald"],
     ],
-    "Same meaning, faster speech.",
-    "Anlam aynı; konuşma daha hızlı.",
+    [
+      ["Are", "you", "ready?"],
+      ["Is", "he", "in the office?"],
+      ["Am", "I", "late?"],
+    ],
+    "The verb jumps to the front.",
+    "Fiil öne atlar.",
   ),
   examples: [
-    { en: "I'm at work.", tr: "İşteyim." },
-    { en: "He's polite and calm.", tr: "O kibar ve sakin." },
-    { en: "We're on time.", tr: "Zamanındayız." },
-    { en: "They're in the lobby.", tr: "Onlar lobide." },
+    { en: "Are you ready?", tr: "Hazır mısın?" },
+    { en: "Is he in the office?", tr: "O ofiste mi?" },
+    { en: "Am I late?", tr: "Geç mi kaldım?" },
+    { en: "Yes, I am. No, he isn't.", tr: "Evet, öyleyim. Hayır, değil." },
   ],
   mistake: {
-    wrong: "Were late.",
-    right: "We're late.",
-    why: "Without the apostrophe, were is a different word.",
-    whyTr: "Kesme işareti olmazsa “were” başka bir kelime olur; “we're” yaz.",
+    wrong: "Do you are ready?",
+    right: "Are you ready?",
+    why: "With be, move the verb to the front. Do not add do.",
+    whyTr: "be ile fiili öne al; do ekleme.",
   },
 };
 
@@ -183,27 +278,44 @@ export const BE_SPIRAL: SpiralNode[] = [
           fl("I ___ nervous today.", "am", "With I, the verb is am.", "I ile fiil am olur.", ["'m"]),
         ],
       },
+      {
+        rule: imNot,
+        check: [
+          ch("Choose the correct sentence.", "I am not late.", ["I no late.", "I don't late.", "I am no late."], "Use not after am.", "am'dan sonra not kullan."),
+          fl("I am ___ ready.", "not", "not comes after am.", "not, am'dan sonra gelir.", []),
+        ],
+      },
     ],
     words: ["nervous", "ready", "late"],
     review: [bd("Ben geç kaldım.", "I am late.", "I + am + late.", "Kim + am + nasıl.", ["is", "are"])],
-    fix: [{ wrong: "I nervous today.", right: "I am nervous today.", why: "Do not forget am.", whyTr: "am'ı unutma." }],
-    pronounce: [{ text: "I'm ready.", ipa: "aɪm ˈrɛdi" }],
+    fix: [
+      { wrong: "I nervous today.", right: "I am nervous today.", why: "Do not forget am.", whyTr: "am'ı unutma.", tag: "be_i" },
+      { wrong: "I am no nervous.", right: "I am not nervous.", why: "Use not, not no.", whyTr: "no değil not kullan.", tag: "be_neg_question" },
+    ],
+    pronounce: [
+      { text: "I'm ready.", ipa: "aɪm ˈrɛdi" },
+      { text: "I'm not late.", ipa: "aɪm nɒt leɪt" },
+    ],
     dialogue: {
       title: "Mini-Dialogue 1 · Meeting someone",
       lines: [
         { who: "A", text: "Hello. I'm Daniel.", tr: "Merhaba. Ben Daniel." },
         { who: "B", text: "Hi, Daniel. I'm Elif.", tr: "Selam Daniel. Ben Elif." },
-        { who: "A", text: "Nice to meet you. I'm a software developer.", tr: "Tanıştığımıza memnun oldum. Ben yazılım geliştiricisiyim." },
+        { who: "A", text: "Nice to meet you. I'm a project manager.", tr: "Tanıştığımıza memnun oldum. Ben proje yöneticisiyim." },
         { who: "B", text: "Nice to meet you. I'm a nurse.", tr: "Ben de memnun oldum. Ben hemşireyim." },
-        { who: "A", text: "I'm a little nervous today.", tr: "Bugün biraz gerginim." },
-        { who: "B", text: "Don't worry. I'm ready to help.", tr: "Merak etme. Yardım etmeye hazırım." },
+        { who: "A", text: "I'm nervous, but I'm not late.", tr: "Gerginim ama geç kalmadım." },
+        { who: "B", text: "Good. I'm ready to help.", tr: "İyi. Yardım etmeye hazırım." },
       ],
       stops: [
         { before: 3, options: ["Nice to meet you. I'm a nurse.", "Nice to meet you. I a nurse.", "Nice to meet you. Am nurse."], why: "I'm = I am, then the job." },
-        { before: 5, options: ["Don't worry. I'm ready to help.", "Don't worry. I ready to help.", "Don't worry. I is ready to help."], why: "With I, always am or 'm." },
+        { before: 4, options: ["I'm nervous, but I'm not late.", "I'm nervous, but I no late.", "I'm nervous, but I don't late."], why: "Use I'm not for no." },
       ],
     },
-    db: { tags: ["be_i"], count: 4 },
+    db: {
+      tags: ["be_i", "be_neg_question"],
+      count: 4,
+      reject: "\\b(is|isn't|are|aren't|he|she|it|they|we|you|your|my (sister|brother|boss|parents))\\b|\\?",
+    },
     fallback: [
       ls("I am late.", ["I are late.", "I is late.", "He is late."], "Listen for am after I.", "I'dan sonra am'ı dinle."),
       bd("Ben hazırım.", "I am ready.", "I + am + ready.", "Kim + am + nasıl.", ["is"]),
@@ -220,51 +332,68 @@ export const BE_SPIRAL: SpiralNode[] = [
           fl("He ___ at work.", "is", "He is one person: is.", "He tek kişi: is.", ["'s"]),
         ],
       },
+      {
+        rule: isnt,
+        check: [
+          ch("Choose the correct sentence.", "He isn't free.", ["He doesn't is free.", "He no is free.", "He not free."], "Use isn't after he, she, it.", "he, she, it'ten sonra isn't kullan."),
+          fl("It ___ late. (not)", "isn't", "isn't = is not.", "isn't = is not.", ["is not"]),
+        ],
+      },
     ],
     words: ["free", "at work", "in a meeting"],
     review: [
       ch("Choose the correct sentence.", "I am free today.", ["I is free today.", "I are free today.", "I free today."], WHY, WHY_TR),
-      bd("O hazır.", "She is ready.", "She + is + ready.", "Kim + is + nasıl.", ["am", "are"]),
+      bd("Ben hazır değilim.", "I am not ready.", "I + am + not.", "Kim + am + not.", ["is", "no"]),
     ],
-    fix: [{ wrong: "It are late.", right: "It is late.", why: "It is one thing: is.", whyTr: "It tek şeydir: is." }],
-    pronounce: [{ text: "She's in a meeting.", ipa: "ʃiːz ɪn ə ˈmiːtɪŋ" }],
+    fix: [
+      { wrong: "It are late.", right: "It is late.", why: "It is one thing: is.", whyTr: "It tek şeydir: is.", tag: "be_3sg" },
+      { wrong: "She no is free.", right: "She isn't free.", why: "Use isn't, not no is.", whyTr: "no is değil isn't kullan.", tag: "be_neg_question" },
+    ],
+    pronounce: [
+      { text: "She's in a meeting.", ipa: "ʃiːz ɪn ə ˈmiːtɪŋ" },
+      { text: "He isn't free.", ipa: "hiː ˈɪzənt friː" },
+    ],
     dialogue: {
       title: "Mini-Dialogue 2 · At the office",
       lines: [
         { who: "A", text: "I'm at the office now.", tr: "Şu an ofisteyim." },
         { who: "B", text: "Good. My boss is in a meeting.", tr: "İyi. Patronum toplantıda." },
-        { who: "A", text: "She is always busy on Monday.", tr: "Pazartesileri hep meşgul." },
-        { who: "B", text: "Yes, but she's free at three.", tr: "Evet ama üçte boş." },
-        { who: "A", text: "Great. I'm free at three too.", tr: "Harika. Ben de üçte boşum." },
-        { who: "B", text: "Perfect. It's a short meeting.", tr: "Mükemmel. Kısa bir toplantı." },
+        { who: "A", text: "She isn't free now.", tr: "Şu an boş değil." },
+        { who: "B", text: "Right. She's free at three.", tr: "Doğru. Üçte boş." },
+        { who: "A", text: "Great. I'm not busy at three.", tr: "Harika. Üçte meşgul değilim." },
+        { who: "B", text: "Perfect. It isn't a long meeting.", tr: "Mükemmel. Uzun bir toplantı değil." },
       ],
       stops: [
-        { before: 3, options: ["Yes, but she's free at three.", "Yes, but she free at three.", "Yes, but she are free at three."], why: "She + is: she's." },
-        { before: 5, options: ["Perfect. It's a short meeting.", "Perfect. It are a short meeting.", "Perfect. Is a short meeting."], why: "It + is: it's." },
+        { before: 3, options: ["Right. She's free at three.", "Right. She free at three.", "Right. She are free at three."], why: "She + is: she's." },
+        { before: 5, options: ["Perfect. It isn't a long meeting.", "Perfect. It no is a long meeting.", "Perfect. It doesn't is a long meeting."], why: "It + is not: isn't." },
       ],
     },
-    db: { tags: ["be_3sg", "be_i"], count: 5 },
+    db: {
+      tags: ["be_3sg", "be_i", "be_neg_question"],
+      count: 5,
+      reject: "\\b(are|aren't|you|we|they|your)\\b|\\?",
+    },
     fallback: [
       ls("She is at work.", ["She are at work.", "She am at work.", "He is at work."], "Listen for is after she.", "She'den sonra is'i dinle."),
       bd("O toplantıda.", "He is in a meeting.", "He + is + place.", "Kim + is + yer.", ["are", "am"]),
     ],
   },
   {
-    name: "you / we / they",
+    name: "you / we / they · questions",
     icon: "🌍",
     micro: [
       {
         rule: youWeThey,
         check: [
           ch("Choose the correct sentence.", "They are late.", ["They is late.", "They am late.", "They late."], WHY, WHY_TR),
-          fl("We ___ ready.", "are", "We is a group: are.", "We birden fazla: are.", ["'re"]),
+          fl("We ___ ready. (not)", "aren't", "aren't = are not.", "aren't = are not.", ["are not"]),
         ],
       },
       {
-        rule: shortForms,
+        rule: beQuestions,
         check: [
-          ch("Which short form is correct?", "We're on time.", ["Were on time.", "We'r on time.", "Wer'e on time."], "The apostrophe goes between e and r.", "Kesme işareti e ile r arasına gelir."),
-          ch("Which short form is correct?", "She's in a meeting.", ["Shes in a meeting.", "She'is in a meeting.", "Sh's in a meeting."], "She is → she's.", "She is → she's."),
+          ch("Choose the correct question.", "Are you ready?", ["You are ready?", "Do you are ready?", "Are ready you?"], "Put the verb first.", "Fiili başa al."),
+          bd("O ofiste mi?", "Is he in the office?", "Is + he + place?", "Is + he + yer?", ["Are", "Does"]),
         ],
       },
     ],
@@ -273,33 +402,38 @@ export const BE_SPIRAL: SpiralNode[] = [
       fl("I ___ sorry.", "am", "I → am.", "I → am.", ["'m"]),
       ch("He ___ on time.", "is", ["am", "are", "be"], WHY, WHY_TR),
       ch("You ___ right.", "are", ["is", "am", "be"], WHY, WHY_TR),
+      ch("Choose the correct sentence.", "She isn't free.", ["She no is free.", "She doesn't is free.", "She not free."], "Use isn't.", "isn't kullan."),
     ],
     fix: [
-      { wrong: "They is at the airport.", right: "They are at the airport.", why: "They is a group: are.", whyTr: "They grup: are." },
-      { wrong: "We is ready.", right: "We are ready.", why: "We goes with are.", whyTr: "We ile are kullanılır." },
+      { wrong: "They is at the airport.", right: "They are at the airport.", why: "They is a group: are.", whyTr: "They grup: are.", tag: "be_plural" },
+      { wrong: "Do you are ready?", right: "Are you ready?", why: "Move the verb to the front.", whyTr: "Fiili başa al.", tag: "be_neg_question" },
+      { wrong: "Is he in the office? Yes, he's.", right: "Is he in the office? Yes, he is.", why: "No short form in a short Yes answer.", whyTr: "Kısa Yes cevabında kısaltma olmaz.", tag: "be_neg_question" },
     ],
     pronounce: [
-      { text: "We're on time.", ipa: "wɪr ɒn taɪm" },
-      { text: "They're at the airport.", ipa: "ðɛr æt ði ˈɛrpɔːrt" },
+      { text: "We aren't ready.", ipa: "wiː ɑːrnt ˈrɛdi" },
+      { text: "Are you ready?", ipa: "ɑːr juː ˈrɛdi" },
     ],
     dialogue: {
       title: "Mini-Dialogue 3 · Before a meeting",
       lines: [
         { who: "A", text: "Hi, Tom. You're on time today.", tr: "Selam Tom. Bugün zamanındasın." },
-        { who: "B", text: "Yes, I'm ready for the meeting.", tr: "Evet, toplantıya hazırım." },
-        { who: "A", text: "Anna and Leo are at the airport.", tr: "Anna ve Leo havalimanında." },
-        { who: "B", text: "Oh no. They're late.", tr: "Olamaz. Geç kalmışlar." },
-        { who: "A", text: "Yes, but we're ready.", tr: "Evet ama biz hazırız." },
-        { who: "B", text: "Good. We are a strong team.", tr: "İyi. Güçlü bir takımız." },
+        { who: "B", text: "Yes, I'm ready. Are Anna and Leo here?", tr: "Evet, hazırım. Anna ve Leo burada mı?" },
+        { who: "A", text: "No, they aren't. They're at the airport.", tr: "Hayır, değiller. Havalimanındalar." },
+        { who: "B", text: "Oh no. Is the manager in the office?", tr: "Olamaz. Müdür ofiste mi?" },
+        { who: "A", text: "Yes, she is. She isn't busy.", tr: "Evet, ofiste. Meşgul değil." },
+        { who: "B", text: "Good. We're ready without them.", tr: "İyi. Onlarsız hazırız." },
       ],
       stops: [
-        { before: 3, options: ["Oh no. They're late.", "Oh no. They is late.", "Oh no. Them are late."], why: "They + are: they're." },
-        { before: 5, options: ["Good. We are a strong team.", "Good. We is a strong team.", "Good. We am a strong team."], why: "We + are." },
+        { before: 2, options: ["No, they aren't. They're at the airport.", "No, they don't. They're at the airport.", "No, they no are. They at the airport."], why: "Short answer: No, they aren't." },
+        { before: 3, options: ["Oh no. Is the manager in the office?", "Oh no. The manager is in the office?", "Oh no. Does the manager is in the office?"], why: "Questions with be start with the verb." },
       ],
     },
-    db: { tags: ["be_pl", "be_i", "be_3sg"], count: 6 },
+    db: {
+      tags: ["be_plural", "be_neg_question", "be_i", "be_3sg"],
+      count: 6,
+    },
     fallback: [
-      ls("They are in the lobby.", ["They is in the lobby.", "He is in the lobby.", "They are in the lift."], "Listen for are after they.", "They'den sonra are'i dinle."),
+      ls("They are at the airport.", ["They is at the airport.", "He is at the airport.", "They are at work."], "Listen for are after they.", "They'den sonra are'i dinle."),
       bd("Biz zamanındayız.", "We are on time.", "We + are + on time.", "Biz + are + zamanında.", ["is", "am"]),
     ],
   },
@@ -312,14 +446,14 @@ export const BE_SPIRAL: SpiralNode[] = [
     review: [],
     fix: [],
     pronounce: [],
-    db: { tags: ["be_mix"], count: 6 },
+    db: { tags: ["be_i", "be_3sg", "be_plural", "be_neg_question"], count: 6 },
     fallback: [
-      ch("Choose the correct sentence.", "They are in the lobby.", ["They is in the lobby.", "They am in the lobby.", "They in the lobby."], WHY, WHY_TR),
+      ch("Choose the correct sentence.", "They are at the airport.", ["They is at the airport.", "They am at the airport.", "They at the airport."], WHY, WHY_TR),
       fl("The managers ___ at the airport.", "are", "Managers is a group: are.", "Managers birden fazla: are.", ["'re"]),
       bd("Biz hazırız.", "We are ready.", "We + are + ready.", "Biz + are + hazır.", ["is", "am"]),
       ls("She is at work.", ["She are at work.", "He is at work.", "She is in a meeting."], "Listen for is after she.", "She'den sonra is'i dinle."),
       spotQ("He are late.", "He is late.", "He is one person: is.", "He tek kişi: is."),
-      fl("You ___ right.", "are", "You → are.", "You → are.", ["'re"]),
+      ch("Choose the correct question.", "Are you ready?", ["You are ready?", "Do you are ready?", "Are ready you?"], "Put the verb first.", "Fiili başa al."),
     ],
   },
 ];

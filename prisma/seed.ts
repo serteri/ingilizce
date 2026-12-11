@@ -10,7 +10,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { A1_UNITS } from "../src/data/a1GrammarUnits";
 import { TOPICS } from "../src/data/grammar";
-import { MASTERY, MASTERY_EXTRA, PRACTICE, PRACTICE_EXTRA, TEACH, type S } from "./seedSentences";
+import { beTag, MASTERY, MASTERY_EXTRA, PRACTICE, PRACTICE_EXTRA, TEACH, type S } from "./seedSentences";
 import { SPIRALS } from "../src/data/spirals";
 import { printReport, syncGuides, type SyncReport } from "./guideSync";
 
@@ -80,7 +80,9 @@ async function main() {
       dropped++;
       return;
     }
-    rows.set(key, { ...r, textEn: r.textEn.trim() });
+    // A1 Unit 2 tags come from the sentence itself (be_i / be_3sg / be_plural / be_neg_question).
+    const focusTag = r.unitSlug === "a1-be" && r.focusTag !== "vocab" ? beTag(r.textEn) : r.focusTag;
+    rows.set(key, { ...r, focusTag, textEn: r.textEn.trim() });
   };
   for (const u of A1_UNITS) {
     const [t0, t1] = TAGS[u.id];
@@ -103,6 +105,11 @@ async function main() {
   const all = [...rows.values()];
   for (let i = 0; i < all.length; i += 200) {
     await prisma.exampleSentence.createMany({ data: all.slice(i, i + 200), skipDuplicates: true });
+  }
+
+  // createMany skips rows that exist, so re-tag the A1 Unit 2 sentences that were seeded before.
+  for (const r of all.filter((x) => x.unitSlug === "a1-be" && x.focusTag !== "vocab")) {
+    await prisma.exampleSentence.updateMany({ where: { textEn: r.textEn }, data: { focusTag: r.focusTag } });
   }
 
   // ───────── grammar units ─────────

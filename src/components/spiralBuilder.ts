@@ -55,11 +55,12 @@ function dbQuestions(u: A1Unit, nodes: SpiralNode[], node: SpiralNode, db: DbSes
   if (!db) return node.mastery ? shuffled(fallback, seed) : fallback;
   const taught = taughtTexts(u, nodes);
   const tags = node.db.tags;
+  const reject = node.db.reject ? new RegExp(node.db.reject, "i") : null;
   const seenText = new Set<string>();
   // One sentence appears once per session; the API already puts unseen sentences first.
   const pool = db.sentences.filter((s) => {
     const k = key(s.textEn);
-    if ((tags && !tags.includes(s.focusTag)) || taught.has(k) || seenText.has(k)) return false;
+    if ((tags && !tags.includes(s.focusTag)) || (reject && reject.test(s.textEn)) || taught.has(k) || seenText.has(k)) return false;
     seenText.add(k);
     return true;
   });
@@ -107,7 +108,7 @@ export function spiralSteps(u: A1Unit, nodes: SpiralNode[], index: number, db: D
   });
   steps.push(...node.review.map((c) => q(c, tagOf(0))));
   node.fix.forEach((m, i) => {
-    steps.push(q({ kind: "spot", prompt: "Find the mistake and fix it", wrong: m.wrong, answer: m.right, why: m.why, whyTr: m.whyTr }, tagOf(node.fix.length === node.micro.length ? i : 0)));
+    steps.push(q({ kind: "spot", prompt: "Find the mistake and fix it", wrong: m.wrong, answer: m.right, why: m.why, whyTr: m.whyTr }, m.tag ?? tagOf(node.fix.length === node.micro.length ? i : 0)));
   });
   for (const p of node.pronounce) steps.push({ type: "pronounce", text: p.text, ipa: p.ipa });
   steps.push(...dbQuestions(u, nodes, node, db, seed));

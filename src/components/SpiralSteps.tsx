@@ -209,9 +209,12 @@ export function TeachProgressive({
 }
 
 /** Short re-teach card after a mistake. One card, English first, Turkish on a click. */
-export function RemedialCard({ rules, tag, busy, onContinue }: { rules: MicroRule[]; tag: string; busy: boolean; onContinue: () => void }) {
+export function RemedialCard({ rules, tag, busy, recap = false, onContinue }: { rules: MicroRule[]; tag: string; busy: boolean; recap?: boolean; onContinue: () => void }) {
   const [tr, setTr] = useState(false);
-  const rule = rules.find((r) => r.focusTag === tag);
+  const matches = rules.filter((r, i) => r.focusTag === tag && rules.findIndex((x) => x.id === r.id) === i);
+  // Learning nodes list their own rules first, so the first match is the rule just taught.
+  // The mastery node has no rules of its own: several matches become a recap of all of them.
+  const rule = matches.length === 1 || (matches.length > 1 && !recap) ? matches[0] : undefined;
   return (
     <div className="step-enter space-y-3 rounded-2xl border-2 border-b-4 border-amber-300 bg-amber-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -232,10 +235,11 @@ export function RemedialCard({ rules, tag, busy, onContinue }: { rules: MicroRul
         </>
       ) : (
         <ul className="space-y-2">
-          {rules.map((r) => (
+          {(matches.length ? matches : rules).map((r) => (
             <li key={r.id} className="rounded-xl bg-white px-3 py-2">
               <p className="font-extrabold text-slate-800">{r.titleEn}</p>
               <p className="text-sm text-slate-700">{r.summaryEn.join(" · ")}</p>
+              <p className="mt-1 text-sm font-semibold text-rose-700">✗ {r.mistake.wrong} → ✓ {r.mistake.right}</p>
               {tr && <p className="mt-1 text-sm text-slate-600">🇹🇷 {r.mistake.whyTr}</p>}
             </li>
           ))}

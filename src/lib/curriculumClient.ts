@@ -96,9 +96,10 @@ export async function fetchSession(
 }
 
 /** Two (or more) fresh questions of one focus tag for the remedial loop. */
-export async function fetchRemedial(level: string, unitSlug: string, focusTag: string, excludeIds: number[], count = 2) {
+export async function fetchRemedial(level: string, unitSlug: string, focusTag: string, excludeIds: number[], count = 2, reject?: string) {
   const q = new URLSearchParams({ level, unitSlug, focusTag, clientId: clientId(), count: String(count) });
   if (excludeIds.length) q.set("excludeIds", excludeIds.join(","));
+  if (reject) q.set("reject", reject);
   const data = await getJson(`/api/curriculum/remedial?${q}`);
   return cleanSentences(data.sentences);
 }

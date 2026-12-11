@@ -42,14 +42,14 @@ export const PRACTICE: Record<string, S[]> = {
     ["She is ready for the interview.", "Mülakata hazır.", "be_3sg"],
     ["It's cold in the meeting room.", "Toplantı odası soğuk.", "be_3sg"],
     ["My boss is very polite.", "Patronum çok kibar.", "be_3sg"],
-    ["You are right about the price.", "Fiyat konusunda haklısın.", "be_pl"],
-    ["We are in the car park.", "Otoparktayız.", "be_pl"],
-    ["They are neighbours from the third floor.", "Onlar üçüncü kattan komşular.", "be_pl"],
-    ["We're late for the train.", "Tren için geç kaldık.", "be_pl"],
-    ["You're very kind today.", "Bugün çok naziksin.", "be_pl"],
-    ["They're at the bank until noon.", "Öğlene kadar bankadalar.", "be_pl"],
-    ["The tickets are on the table.", "Biletler masanın üstünde.", "be_pl"],
-    ["We're happy with the room.", "Odadan memnunuz.", "be_pl"],
+    ["You are right about the price.", "Fiyat konusunda haklısın.", "be_plural"],
+    ["We are in the car park.", "Otoparktayız.", "be_plural"],
+    ["They are neighbours from the third floor.", "Onlar üçüncü kattan komşular.", "be_plural"],
+    ["We're late for the train.", "Tren için geç kaldık.", "be_plural"],
+    ["You're very kind today.", "Bugün çok naziksin.", "be_plural"],
+    ["They're at the bank until noon.", "Öğlene kadar bankadalar.", "be_plural"],
+    ["The tickets are on the table.", "Biletler masanın üstünde.", "be_plural"],
+    ["We're happy with the room.", "Odadan memnunuz.", "be_plural"],
   ],
   "a1-have-there": [
     ["I have a doctor's appointment at four.", "Saat dörtte doktor randevum var.", "have"],
@@ -223,6 +223,19 @@ export const MASTERY: Record<string, S[]> = {
  * adverb_position. Mastery sentences use the tag wo_mix.
  */
 export const TEACH: Record<string, S[]> = {
+  "a1-be": [
+    ["I am a student at night school.", "Akşam okulunda öğrenciyim.", "be_i"],
+    ["I'm in the kitchen with my brother.", "Kardeşimle mutfaktayım.", "be_i"],
+    ["I am proud of my small team.", "Küçük takımımla gurur duyuyorum.", "be_i"],
+    ["I'm in line at the bank.", "Bankada sıradayım.", "be_i"],
+    ["I am thirty-two years old.", "Otuz iki yaşındayım.", "be_i"],
+    ["The coffee machine is out of order.", "Kahve makinesi bozuk.", "be_3sg"],
+    ["You are a great teammate.", "Harika bir takım arkadaşısın.", "be_plural"],
+    ["We are in the waiting room.", "Bekleme odasındayız.", "be_plural"],
+    ["They are on holiday this week.", "Bu hafta tatildeler.", "be_plural"],
+    ["The windows are open in the hall.", "Koridordaki pencereler açık.", "be_plural"],
+    ["Your keys are on the counter.", "Anahtarların tezgâhın üstünde.", "be_plural"],
+  ],
   "a1-word-order": [
     ["My manager signs the contract.", "Müdürüm sözleşmeyi imzalar.", "svo_core"],
     ["They order two coffees.", "İki kahve sipariş ederler.", "svo_core"],
@@ -261,6 +274,19 @@ export const TEACH: Record<string, S[]> = {
 
 /** A1 Unit 1 extra PRACTICE sentences (appended to PRACTICE by the seed). */
 export const PRACTICE_EXTRA: Record<string, S[]> = {
+  "a1-be": [
+    ["I'm not hungry after lunch.", "Öğle yemeğinden sonra aç değilim.", "be_neg_question"],
+    ["I am not in a hurry today.", "Bugün acelem yok.", "be_neg_question"],
+    ["I'm not sure about the time.", "Saat konusunda emin değilim.", "be_neg_question"],
+    ["The shop isn't open on Monday.", "Dükkân pazartesi açık değil.", "be_neg_question"],
+    ["She isn't at her desk right now.", "Şu an masasında değil.", "be_neg_question"],
+    ["My brother isn't happy with the hotel.", "Kardeşim otelden memnun değil.", "be_neg_question"],
+    ["The buses aren't on time today.", "Otobüsler bugün zamanında değil.", "be_neg_question"],
+    ["We aren't ready for the exam.", "Sınava hazır değiliz.", "be_neg_question"],
+    ["Are your parents at the station?", "Anne babanız istasyonda mı?", "be_neg_question"],
+    ["Is your phone on the table?", "Telefonun masanın üstünde mi?", "be_neg_question"],
+    ["Am I too early for the meeting?", "Toplantı için çok mu erken geldim?", "be_neg_question"],
+  ],
   "a1-word-order": [
     ["I change my password.", "Şifremi değiştiririm.", "svo_core"],
     ["He fixes the printer.", "Yazıcıyı o tamir eder.", "svo_core"],
@@ -295,6 +321,15 @@ export const PRACTICE_EXTRA: Record<string, S[]> = {
 
 /** A1 Unit 1 extra MASTERY sentences (appended to MASTERY by the seed). */
 export const MASTERY_EXTRA: Record<string, S[]> = {
+  "a1-be": [
+    ["I'm in a hurry this morning.", "Bu sabah acelem var.", "be_i"],
+    ["I am happy to see you.", "Seni gördüğüme sevindim.", "be_i"],
+    ["He isn't at the gym today.", "Bugün spor salonunda değil.", "be_neg_question"],
+    ["They aren't in the lobby.", "Lobide değiller.", "be_neg_question"],
+    ["Are you free on Thursday?", "Perşembe günü müsait misin?", "be_neg_question"],
+    ["Is she in the meeting room?", "Toplantı odasında mı?", "be_neg_question"],
+    ["I'm not afraid of flying.", "Uçmaktan korkmuyorum.", "be_neg_question"],
+  ],
   "a1-word-order": [
     ["My colleague always sends the report on time.", "İş arkadaşım raporu her zaman zamanında gönderir.", "wo_mix"],
     ["Every Friday, we order lunch at the office.", "Her cuma ofiste öğle yemeği sipariş ederiz.", "wo_mix"],
@@ -322,3 +357,15 @@ export const MASTERY_EXTRA: Record<string, S[]> = {
     ["The teacher usually corrects our homework on Monday.", "Öğretmen ödevlerimizi genellikle pazartesi düzeltir.", "wo_mix"],
   ],
 };
+
+/**
+ * A1 Unit 2 focus tags: be_i (I am / I'm), be_3sg (he / she / it / one thing + is),
+ * be_plural (you / we / they / several things + are), be_neg_question (not, isn't, aren't and
+ * Am I / Is she / Are you …? questions). Negatives and questions win over the person.
+ */
+export function beTag(text: string): "be_i" | "be_3sg" | "be_plural" | "be_neg_question" {
+  if (/\?\s*$/.test(text) || /\b(isn't|aren't|am not|is not|are not|I'm not)\b|'s not\b|'re not\b/i.test(text)) return "be_neg_question";
+  if (/\b(I am|I'm)\b/.test(text)) return "be_i";
+  if (/\b(you|we|they|You|We|They)\b|\b(are|'re)\b/.test(text)) return "be_plural";
+  return "be_3sg";
+}

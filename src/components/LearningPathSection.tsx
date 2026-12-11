@@ -118,7 +118,14 @@ export default function LearningPathSection({ level }: { level: Level }) {
         retry={!!unit.spiral}
         unit={
           active.plan
-            ? { slug: unit.id, level: "A1", order: unit.no, rules: active.plan.flatMap((n) => n.micro.map((m) => m.rule)) }
+            ? {
+                slug: unit.id,
+                level: "A1",
+                order: unit.no,
+                // This node's own rules come first, so the re-teach card matches what was just taught.
+                rules: [...(active.plan[node]?.micro ?? []), ...active.plan.flatMap((n) => n.micro)].map((m) => m.rule),
+                reject: active.plan[node]?.db.reject,
+              }
             : undefined
         }
         onComplete={(r: LessonResult) => {

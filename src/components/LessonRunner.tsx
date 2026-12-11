@@ -436,7 +436,7 @@ export default function LessonRunner({
   /** Mastery only: a wrong answer comes back at the end (it does not change the score). */
   retry?: boolean;
   /** Spiral units: enables the targeted remedial loop (weak spot, re-teach card, 2 fresh questions). */
-  unit?: { slug: string; level: string; order: number; rules: MicroRule[] };
+  unit?: { slug: string; level: string; order: number; rules: MicroRule[]; /** Regex of sentences this node must not use (not taught yet). */ reject?: string };
   /** Called once, when the learner finishes the last step. */
   onComplete: (result: LessonResult) => void;
   onExit: () => void;
@@ -521,7 +521,7 @@ export default function LessonRunner({
     let fresh: Step[] = [];
     try {
       const used = steps.flatMap((x) => (x.type === "q" && x.sid ? [x.sid] : []));
-      const list = await fetchRemedial(unit.level, unit.slug, tag, used, 2);
+      const list = await fetchRemedial(unit.level, unit.slug, tag, used, 2, unit.reject);
       fresh = list.map((x, i) => fromSentence(x, i, list, true)).filter((x): x is Step => !!x);
     } catch {
       /* no database: carry on without the extra questions */
@@ -700,7 +700,7 @@ export default function LessonRunner({
           <TeachProgressive key={at} rule={step.rule} onContinue={() => advance(steps)} ctx={unit ? { level: unit.level, unit: unit.order } : undefined} />
         )}
         {step.type === "remedial" && unit && (
-          <RemedialCard key={at} rules={unit.rules} tag={step.tag} busy={fetching} onContinue={() => void loadRemedial(step.tag)} />
+          <RemedialCard key={at} rules={unit.rules} tag={step.tag} busy={fetching} recap={mastery} onContinue={() => void loadRemedial(step.tag)} />
         )}
         {step.type === "interleaved_dialogue" && (
           <InterleavedDialogue key={at} dialogue={step.dialogue} onContinue={() => advance(steps)} />

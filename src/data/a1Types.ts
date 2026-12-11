@@ -99,7 +99,7 @@ export type A1Question =
 export type ReplyLine = { who: "A" | "B"; text: string };
 
 export type A1Example = { en: string; tr: string };
-export type A1Mistake = { wrong: string; right: string; why: string; whyTr: string };
+export type A1Mistake = { wrong: string; right: string; why: string; whyTr: string; /** Focus tag for the remedial loop (spiral error-fix cards). */ tag?: string };
 
 /**
  * One teachable idea. The lesson shows: a "How it works" rule card, an animated block
@@ -182,7 +182,8 @@ export type SpiralNode = {
   pronounce: { text: string; ipa?: string }[];
   dialogue?: MiniDialogue;
   /** Which DB sentences feed this node: role is PRACTICE (learn) or MASTERY (mastery node). */
-  db: { tags?: string[]; count: number };
+  /** `reject` is a regex (case-insensitive): sentences that match it are not used in this node. */
+  db: { tags?: string[]; count: number; reject?: string };
   /** Built-in questions used when the database cannot be reached. */
   fallback: A1Question[];
 };

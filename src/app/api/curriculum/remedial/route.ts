@@ -18,6 +18,13 @@ export async function GET(request: Request) {
   if (!focusTag || !/^[a-z0-9_]{2,40}$/.test(focusTag)) return Response.json({ error: "focusTag is required" }, { status: 400 });
   if (!validClientId(clientId)) return Response.json({ error: "clientId must be 8-64 letters, digits, - or _" }, { status: 400 });
   if (!isLevelParam(level)) return Response.json({ error: "level must be A1-C1" }, { status: 400 });
+  let reject: RegExp | null = null;
+  try {
+    const r = q.get("reject");
+    if (r && r.length <= 300) reject = new RegExp(r, "i");
+  } catch {
+    /* invalid pattern: ignored */
+  }
   const exclude = new Set((q.get("excludeIds") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0));
 
   try {
@@ -27,7 +34,7 @@ export async function GET(request: Request) {
       prisma.userSeenItem.findMany({ where: { userId: clientId, itemType: "sentence" } }),
     ]);
     const seen = new Map<number, Seen>(seenRows.map((r) => [r.itemId, r]));
-    const usable = rows.filter((r) => !exclude.has(r.id));
+    const usable = rows.filter((r) => !exclude.has(r.id) && !(reject && reject.test(r.textEn)));
     const pick = (role: "PRACTICE" | "TEACH") => freshFirst(usable.filter((r) => r.role === role), seen);
     const practice = pick("PRACTICE");
     const teach = pick("TEACH");
@@ -39,7 +46,7 @@ export async function GET(request: Request) {
     if (out.length < count || fresh.length < count) {
       const more = await prisma.exampleSentence.findMany({ where: { level, unitSlug, role: "PRACTICE" } });
       const taken = new Set(out.map((x) => x.id));
-      const extra = freshFirst(more.filter((r) => !exclude.has(r.id) && !taken.has(r.id)), seen);
+      const extra = freshFirst(more.filter((r) => !exclude.has(r.id) && !taken.has(r.id) && !(reject && reject.test(r.textEn))), seen);
       const freshExtra = extra.ordered.slice(0, extra.freshCount);
       out = [...out.filter((x) => (seen.get(x.id)?.seenCount ?? 0) === 0), ...freshExtra, ...out.filter((x) => (seen.get(x.id)?.seenCount ?? 0) > 0)].slice(0, count);
     }
